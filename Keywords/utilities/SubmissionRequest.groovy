@@ -353,12 +353,9 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 		ePath = "CRDC/SubmissionRequest/Section-B/";
 		fPath = "CRDC/SubmissionRequest/section-b";
-		Thread.sleep(1000);
+		WebUI.waitForElementClickable(findTestObject(ePath+'Program-Dd'), 10)
 		WebUI.click(findTestObject(ePath+'Program-Dd'))
-		Thread.sleep(500);
-		GlobalVariable.CrdcUiElement=ddValueToSelect;
-		WebUI.scrollToElement(findTestObject('CRDC/SubmissionRequest/CrdcDdValue'), 10)
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/CrdcDdValue'))
+		clickCrdcDropdownValue(ddValueToSelect)
 
 		if(ddValueToSelect.contains("Other")) {
 			String programTitleBase = findTestData(fPath).getValue('program-title', dataRowNum)
