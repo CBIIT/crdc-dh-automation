@@ -1307,32 +1307,50 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
-	 * Wait for a visible enabled option in any open MUI listbox, then click it.
+	 * Wait for an enabled option in the last visible MUI listbox, then click it.
 	 * Katalon 11 sets implicit wait to 0 and Selenium findElement returns leftover
-	 * hidden menus, so we must wait for a displayed li ourselves.
-	 * Playwright auto-waits for a visible option before click, so this helper
-	 * should not be ported; use getByRole option (or equivalent) instead.
+	 * hidden menus, so we ignore non-displayed listboxes.
+	 * MUI listboxes clip options outside the scrollport; Selenium isDisplayed is
+	 * then false even when the option exists. Playwright auto-scrolls before click.
+	 * scrollIntoView is used because there is no Selenium API to scroll an inner
+	 * overflow list. Do not port this helper; use getByRole option instead.
 	 */
 	private void clickVisibleListboxOption(WebDriver driver, String optionText) {
 		String escaped = optionText == null ? "" : optionText.replace("'", "''")
-		String xpath = "//*[@role='listbox']//li[normalize-space()='" + escaped + "']"
+		String optionXpath = ".//li[normalize-space()='" + escaped + "']"
+		JavascriptExecutor js = (JavascriptExecutor) driver
 		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(10)).until { WebDriver d ->
-			List<WebElement> found = d.findElements(By.xpath(xpath))
-			return found.find { it.isDisplayed() && it.isEnabled() }
+			List<WebElement> boxes = d.findElements(By.xpath("//*[@role='listbox']"))
+			WebElement box = null
+			for (int i = boxes.size() - 1; i >= 0; i--) {
+				if (boxes.get(i).isDisplayed()) {
+					box = boxes.get(i)
+					break
+				}
+			}
+			if (box == null) return null
+			List<WebElement> found = box.findElements(By.xpath(optionXpath))
+			if (found.isEmpty()) return null
+			WebElement candidate = found.get(0)
+			if (!(candidate.isDisplayed() && candidate.isEnabled())) {
+				js.executeScript("arguments[0].scrollIntoView({block:'nearest'});", candidate)
+			}
+			return (candidate.isDisplayed() && candidate.isEnabled()) ? candidate : null
 		}
 		opt.click()
 	}
 
 	/**
 	 * Open a Validation Results filter dropdown and select an option.
-	 * Retries once if the menu did not open or the option was not visible.
-	 * This retry is a Katalon 11 / Selenium race workaround (dropdown click vs menu paint).
-	 * Playwright retries the click until the option is actionable, so do not port this loop.
+	 * Retries up to three times if the menu did not open or the option was not visible.
+	 * This retry is a Katalon 11 / Selenium race workaround (dropdown click vs menu paint,
+	 * leftover overlay after closing See details). Playwright retries until the option
+	 * is actionable, so do not port this loop.
 	 */
 	private void openFilterDropdownAndSelect(WebDriver driver, String dropdownObjectPath, String optionText) {
 		WebUI.waitForElementClickable(findTestObject(dropdownObjectPath), 35)
 		Exception last = null
-		for (int attempt = 1; attempt <= 2; attempt++) {
+		for (int attempt = 1; attempt <= 3; attempt++) {
 			try {
 				WebUI.click(findTestObject(dropdownObjectPath))
 				clickVisibleListboxOption(driver, optionText)
