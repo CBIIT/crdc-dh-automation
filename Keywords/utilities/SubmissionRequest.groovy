@@ -75,7 +75,6 @@ import java.nio.file.Files;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.usermodel.Sheet;
-import org.openqa.selenium.JavascriptExecutor;
 
 
 
@@ -119,17 +118,18 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	private static void enterSectionBPlannedPublicationExpectedDate(String objPath) {
 		TestObject pubDateField = findTestObject(objPath + 'ExpectedPubDate-Clndr')
 		WebUI.waitForElementPresent(pubDateField, 10)
-		WebUI.click(pubDateField)
-		WebUI.setText(pubDateField, clearText() + SR_QUESTIONNAIRE_FUTURE_DATE)
+		WebUI.clearText(pubDateField)
+		WebUI.setText(pubDateField, SR_QUESTIONNAIRE_FUTURE_DATE)
+		new Actions(DriverFactory.getWebDriver()).sendKeys(Keys.ESCAPE).perform()
 		String actual = WebUI.getAttribute(pubDateField, 'value')?.trim()
 		if (!actual) {
 			actual = WebUI.getText(pubDateField)?.trim()
 		}
 		KeywordUtil.logInfo(
-			"Planned publication Expected Publication Date — intended: ${SR_QUESTIONNAIRE_FUTURE_DATE}, field value: '${actual}'")
+				"Planned publication Expected Publication Date — intended: ${SR_QUESTIONNAIRE_FUTURE_DATE}, field value: '${actual}'")
 		if (actual != SR_QUESTIONNAIRE_FUTURE_DATE) {
 			KeywordUtil.markFailed(
-				"Planned publication Expected Publication Date is '${actual}'; expected '${SR_QUESTIONNAIRE_FUTURE_DATE}'")
+					"Planned publication Expected Publication Date is '${actual}'; expected '${SR_QUESTIONNAIRE_FUTURE_DATE}'")
 		}
 	}
 
@@ -353,12 +353,9 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 		ePath = "CRDC/SubmissionRequest/Section-B/";
 		fPath = "CRDC/SubmissionRequest/section-b";
-		Thread.sleep(1000);
+		WebUI.waitForElementClickable(findTestObject(ePath+'Program-Dd'), 10)
 		WebUI.click(findTestObject(ePath+'Program-Dd'))
-		Thread.sleep(500);
-		GlobalVariable.CrdcUiElement=ddValueToSelect;
-		WebUI.scrollToElement(findTestObject('CRDC/SubmissionRequest/CrdcDdValue'), 10)
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/CrdcDdValue'))
+		clickCrdcDropdownValue(ddValueToSelect)
 
 		if(ddValueToSelect.contains("Other")) {
 			String programTitleBase = findTestData(fPath).getValue('program-title', dataRowNum)
@@ -836,6 +833,18 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 
 	/**
+	 * Waits for a MUI list option (CrdcDdValue) to be visible, then clicks it.
+	 * The option is not in the DOM until the list finishes opening.
+	 * @param optionLabel Text of the option; stored in CrdcUiElement for the CrdcDdValue xpath
+	 */
+	private static void clickCrdcDropdownValue(String optionLabel) {
+		GlobalVariable.CrdcUiElement = optionLabel
+		TestObject option = findTestObject('CRDC/SubmissionRequest/CrdcDdValue')
+		WebUI.waitForElementVisible(option, 10)
+		WebUI.click(option)
+	}
+
+	/**
 	 * This function selects File Types of the submission request form
 	 * @param  Row Number of the data to be selected/entered
 	 */
@@ -848,14 +857,11 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 		WebUI.scrollToElement(findTestObject(ePath+'FileType-RowOne-Dd'), 20)
 		WebUI.click(findTestObject(ePath+'FileType-RowOne-Dd'))
 		String fileType = testData.getValue('file-type', fileTypRN)
-		GlobalVariable.CrdcUiElement = fileType;
-		Thread.sleep(500);
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/CrdcDdValue'))
+		clickCrdcDropdownValue(fileType)
 
 		WebUI.click(findTestObject(ePath+'FileExtension-RowOne-Dd'))
 		String fileExten = testData.getValue('file-extension', fileExtRN);
-		GlobalVariable.CrdcUiElement = fileExten;
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/CrdcDdValue'))
+		clickCrdcDropdownValue(fileExten)
 
 		WebUI.setText(findTestObject(ePath+'NumOfFiles-RowOne-Txtbx'), testData.getValue('num-of-file', numOfFileRN));
 		WebUI.setText(findTestObject(ePath+'EstimDtaSiz-RowOne-Txtbx'), testData.getValue('estimtd-data-size', dataSizeRN));
@@ -1632,9 +1638,9 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	public static void verifyReopenSubmissionRequestDialog(String studyAbbreviation = null, String programAbbreviation = null) {
 		String studyTitle = (lastEnteredStudyTitle ?: '').trim()
 		String studyAbbr = (studyAbbreviation != null && !studyAbbreviation.trim().isEmpty())
-			? studyAbbreviation.trim() : (lastEnteredStudyAbbreviation ?: '')
+				? studyAbbreviation.trim() : (lastEnteredStudyAbbreviation ?: '')
 		String programName = (programAbbreviation != null && !programAbbreviation.trim().isEmpty())
-			? programAbbreviation.trim() : (lastEnteredProgramName ?: '')
+				? programAbbreviation.trim() : (lastEnteredProgramName ?: '')
 		boolean ok = true
 		String headerText = WebUI.getText(findTestObject('CRDC/AILocators/DeleteDialog/Header-Lbl')).trim()
 		if (!headerText.contains('Reopen Submission Request')) {
@@ -1850,6 +1856,41 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
+	 * Katalon 11 only: Click Save then Next with JS clicks so Enhanced Waiting does not abort on the in-flight save.
+	 * Waits until Save is enabled (form dirty), clicks Save, then waits for the save toast to appear
+	 * (save finished) rather than waiting for the toast to disappear. Falls back to Save disabled if
+	 * no toast. When waitForObjectPath is set, fails if that object is not present after Next.
+	 * Do not port this helper to Playwright. Playwright auto-waits on actionability; click Save then click Next is enough.
+	 * @param waitForObjectPath Optional Object Repository path to wait for after Next (e.g. Review PI name).
+	 */
+	@Keyword
+	public static void saveAndClickNext(String waitForObjectPath = null) {
+		String saveBtn = 'CRDC/SubmissionRequest/Save-Btn'
+		String nextBtn = 'CRDC/SubmissionRequest/Next-Btn'
+		WebUIUtils.waitUntilStableForButtonEnabledOrDisabled(saveBtn, 'enabled', 10)
+		WebUIUtils.clickTab(saveBtn)
+		boolean savedToast = WebUI.waitForElementVisible(findTestObject(NOTISTACK_SNACKBAR_LOC), 8, FailureHandling.OPTIONAL)
+		if (!savedToast) {
+			KeywordUtil.logInfo("saveAndClickNext: save snackbar did not appear; waiting for Save disabled")
+			WebUIUtils.waitUntilStableForButtonEnabledOrDisabled(saveBtn, 'disabled', 15)
+		}
+		WebUIUtils.clickTab(nextBtn)
+		if (waitForObjectPath == null || waitForObjectPath.trim().isEmpty()) {
+			return
+		}
+		TestObject nextSection = findTestObject(waitForObjectPath)
+		boolean present = WebUI.waitForElementPresent(nextSection, 10, FailureHandling.OPTIONAL)
+		if (!present) {
+			KeywordUtil.logInfo("saveAndClickNext: next section not present after first Next; clicking Next again")
+			WebUIUtils.clickTab(nextBtn)
+			present = WebUI.waitForElementPresent(nextSection, 10, FailureHandling.OPTIONAL)
+		}
+		if (!present) {
+			KeywordUtil.markFailedAndStop("saveAndClickNext: did not reach next section: " + waitForObjectPath)
+		}
+	}
+
+	/**
 	 * End-to-end completion of a Submission Request: fills required fields for Sections A through D using the
 	 * same row-driven test data files as the granular keywords ({@code section-a} … {@code section-d}),
 	 * saves and advances after each section, then submits (including the confirmation dialog).
@@ -1903,29 +1944,25 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 		KeywordUtil.logInfo('fillCompleteSubmissionRequestAllSectionsAndSubmit: Section A (PI, Primary Contact)')
 		enterPrincipalInvestigatorInfo(sectionARow)
 		enterPrimaryContactInfo(sectionARow)
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Save-Btn'))
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Next-Btn'))
+		saveAndClickNext()
 		verifyStatusBar('IN PROGRESS')
 
 		KeywordUtil.logInfo('fillCompleteSubmissionRequestAllSectionsAndSubmit: Section B (Program, Study, Funding)')
 		enterProgramInfo(programDd, programDataRow)
 		enterStudyInfo(studyDataRow)
 		enterFundingAgencyInfo(fundingDataRow)
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Save-Btn'))
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Next-Btn'))
+		saveAndClickNext('CRDC/SubmissionRequest/Section-C/OpenAccess-ChkBx')
 
 		KeywordUtil.logInfo('fillCompleteSubmissionRequestAllSectionsAndSubmit: Section C (Access, cancer, subjects)')
 		enterDataAccessTypeAndDbGapRegInfo(dataAccessType, dbGapRegistered)
 		enterCancerTypeAndSubjectsInfo(cancerType, speciesOfSubjects, sectionCDataRow)
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Save-Btn'))
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Next-Btn'))
+		saveAndClickNext('CRDC/SubmissionRequest/Section-D/TragetSubmDelivryDate-TxtBx')
 
 		KeywordUtil.logInfo('fillCompleteSubmissionRequestAllSectionsAndSubmit: Section D (dates, data types, files)')
 		enterTargetDeliveryAndExpectedPublicationDate()
 		selectDataTypes(firstDataType, secondDataType)
 		selectFileTypes(fileTypeRow, fileExtensionRow, numOfFilesRow, estimatedDataSizeRow)
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Save-Btn'))
-		WebUI.click(findTestObject('CRDC/SubmissionRequest/Next-Btn'))
+		saveAndClickNext('CRDC/SubmissionRequest/ReviewSubmit/PI_Name-Txt')
 
 		KeywordUtil.logInfo('fillCompleteSubmissionRequestAllSections: finished')
 	}
@@ -1941,7 +1978,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	public static final String SR_SAVE_DISABLED_TOOLTIP = 'No changes have been made. Please make edits to the form then click save.'
 	/** CRDCDH-3948: Substring passed to verifyTooltipOnHover for the Save disabled tooltip. */
 	public static final String SR_SAVE_DISABLED_TOOLTIP_SUBSTRING = 'No changes have been made'
-	/** CRDCDH-3948 / QA: Import when re-imported Excel matches current form (e.g. TC01 New). */
+	/** CRDCDH-3948 req 3: unchanged re-import (TC01 New; TC03 In Revision; TC04 Reopened export round-trip). */
 	public static final String SR_IMPORT_NO_CHANGES_MESSAGE = 'No changes were applied. The imported file matches the current form.'
 	/** ImportApplicationButton: parsed Excel has incomplete sections (TC02 uses InputFiles fixture with invalid/incomplete rows). */
 	public static final String SR_IMPORT_VALIDATION_ERRORS_MESSAGE = 'Your data has been imported, but some pages contain validation errors. Please review each page and resolve before submitting.'
@@ -1949,7 +1986,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	public static final String SR_IMPORT_VALIDATION_ERRORS_FIXTURE = 'InputFiles/CRDC/SubmissionRequest/CRDCDH-3948/CRDCDH-3948_TC02_import-with-validation-errors.xlsx'
 	/** ImportApplicationButton / ImportDialog when parse or save fails (not used for TC02 happy validation-errors path). */
 	public static final String SR_IMPORT_FAILED_MESSAGE = 'Import failed. Your data could not be imported. Please check the file format and template, then try again.'
-	/** ImportApplicationButton: all parsed sections Completed after successful import (e.g. TC03/TC04 full form). */
+	/** Legacy ImportApplicationButton success when all sections Completed (pre–3948 no-op import; not used by 3948 TCs). */
 	public static final String SR_IMPORT_ALL_PASSED_VALIDATION_MESSAGE = 'Your data has been imported and all passed validation. You may proceed to Review & Submit.'
 
 	private static final String SR_SAVE_TOOLTIP_TRIGGER = 'CRDC/AILocators/SubmissionRequests/Form/Navigation/Save-Btn-TooltipTrigger'

@@ -38,6 +38,7 @@ import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.interactions.Action;
 import org.openqa.selenium.support.ui.ExpectedConditions
 import org.openqa.selenium.support.ui.WebDriverWait
+import java.time.Duration
 import com.kms.katalon.core.testobject.TestObject
 
 /**
@@ -1036,30 +1037,23 @@ class DataSubmissions extends TestRunner {
 		return base.contains("_") ? base.substring(base.indexOf("_") + 1) : base
 	}
 
-	/** Load node -> submitted-identifier column name from Data File (Data Files/CRDC/DataSubmissions/ValidationResults-Mappings). Falls back to Excel if Data File not available. Used by DatabaseUtils.verifyRecordsInMongo. */
-	public static Map<String, String> loadValidationResultsMappings() {
+	/**
+	 * Load node -> submitted-identifier column name from DSV_ValidationResults-mappings.xlsx.
+	 * Sheet is GC, CTDC, ICDC, or PSDC. Chosen from MetadataData TSV prefixes (GC_, CTDC_, ICDC_, PSDC_)
+	 * when tcName is provided, then from tcName, then from the execution source only when it is a test case
+	 * path (not a test suite). Defaults to GC. Suite names such as CRDC_Smoke do not select the sheet.
+	 * Used by verifyValidationResultsVsExpected, verifyErrorDetailsForSubmittedIdForTC, and DatabaseUtils.verifyRecordsInMongo.
+	 * @param tcName MetadataData folder name (e.g. CRDCDH-699_TC101). Null when unknown.
+	 */
+	public static Map<String, String> loadValidationResultsMappings(String tcName = null) {
 		Map<String, String> nodeToColumn = new HashMap<>()
 		try {
-			String testCaseId = RunConfiguration.getExecutionSourceId()
-			String sheetName = "GC" // default
+			String executionSourceId = RunConfiguration.getExecutionSourceId()
+			String sheetName = resolveValidationResultsMappingSheet(tcName, executionSourceId)
 
-			if (testCaseId != null) {
-				String idUpper = testCaseId.toUpperCase()
-				if (idUpper.contains("GC")) {
-					sheetName = "GC"
-				} else if (idUpper.contains("CTDC")) {
-					sheetName = "CTDC"
-				} else if (idUpper.contains("ICDC")) {
-					sheetName = "ICDC"
-				}else if (idUpper.contains("PSDC")) {
-					sheetName = "PSDC"
-				}
-			}
+			KeywordUtil.logInfo("Loading ValidationResults-Mappings from Excel. Sheet: " + sheetName)
+			KeywordUtil.logInfo("tcName: " + tcName + " Execution source: " + executionSourceId)
 
-			KeywordUtil.logInfo("Loading ValidationResults-Mappings from Excel fallback. Sheet: " + sheetName)
-			KeywordUtil.logInfo("Test Case ID: " + testCaseId)
-
-			// Fallback to Excel if Data File not available
 			String path = RunConfiguration.getProjectDir() + "/InputFiles/CRDC/DataSubmissionValidation/DSV_ValidationResults-mappings.xlsx"
 			File f = new File(path)
 			if (f.exists()) {
@@ -1073,7 +1067,7 @@ class DataSubmissions extends TestRunner {
 							if (!nodeVal.isEmpty() && !colVal.isEmpty()) nodeToColumn.put(nodeVal, colVal)
 						}
 					}
-				}else {
+				} else {
 					KeywordUtil.markWarning("Sheet not found: " + sheetName)
 				}
 				wb.close()
@@ -1082,6 +1076,70 @@ class DataSubmissions extends TestRunner {
 			KeywordUtil.markWarning("Not able to get mapping from DSV_ValidationResults-mappings.xlsx - " + e.message)
 		}
 		return nodeToColumn
+	}
+
+	/**
+	 * Pick GC/CTDC/ICDC/PSDC from TSV file prefixes under MetadataData/tcName, then from tcName,
+	 * then from a Test Cases execution source. Ignores Test Suites ids so a mixed suite does not force GC.
+	 */
+	private static String resolveValidationResultsMappingSheet(String tcName, String executionSourceId) {
+		String fromTsv = sheetFromMetadataTsvPrefix(tcName)
+		if (fromTsv != null) return fromTsv
+		String fromTcName = sheetFromCommonsHint(tcName)
+		if (fromTcName != null) return fromTcName
+		if (executionSourceId != null && !isTestSuiteExecutionSource(executionSourceId)) {
+			String fromSource = sheetFromCommonsHint(executionSourceId)
+			if (fromSource != null) return fromSource
+		}
+		return "GC"
+	}
+
+	private static boolean isTestSuiteExecutionSource(String executionSourceId) {
+		if (executionSourceId == null) return false
+		String upper = executionSourceId.toUpperCase()
+		return upper.contains("TEST SUITES/") || upper.startsWith("TEST SUITES")
+	}
+
+	/**
+	 * Return the mapping sheet from a GC_/CTDC_/ICDC_/PSDC_ prefix on TSVs in MetadataData/tcName
+	 * (expected-ValidationResults, folder root, then Metadata).
+	 */
+	private static String sheetFromMetadataTsvPrefix(String tcName) {
+		if (tcName == null || tcName.trim().isEmpty()) return null
+		File root = new File(RunConfiguration.getProjectDir(), "InputFiles/CRDC/MetadataData/" + tcName)
+		if (!root.exists() || !root.isDirectory()) return null
+		List<File> dirs = Arrays.asList(new File(root, "expected-ValidationResults"), root, new File(root, "Metadata"))
+		for (File dir : dirs) {
+			if (!dir.exists() || !dir.isDirectory()) continue
+			File[] files = dir.listFiles({ File f -> f.isFile() && f.name.toLowerCase().endsWith(".tsv") } as FileFilter)
+			if (files == null) continue
+			for (File tsv : files) {
+				String sheet = sheetFromTsvFilenamePrefix(tsv.name)
+				if (sheet != null) return sheet
+			}
+		}
+		return null
+	}
+
+	private static String sheetFromTsvFilenamePrefix(String filename) {
+		if (filename == null) return null
+		String upper = filename.toUpperCase()
+		if (upper.startsWith("CTDC_")) return "CTDC"
+		if (upper.startsWith("ICDC_")) return "ICDC"
+		if (upper.startsWith("PSDC_")) return "PSDC"
+		if (upper.startsWith("GC_")) return "GC"
+		return null
+	}
+
+	/** CTDC/ICDC/PSDC before GC so a path like DataSubmissions/CTDC is not treated as GC. */
+	private static String sheetFromCommonsHint(String hint) {
+		if (hint == null || hint.trim().isEmpty()) return null
+		String upper = hint.toUpperCase()
+		if (upper.contains("CTDC")) return "CTDC"
+		if (upper.contains("ICDC")) return "ICDC"
+		if (upper.contains("PSDC")) return "PSDC"
+		if (upper.contains("GC")) return "GC"
+		return null
 	}
 
 	/** Find expected TSV file path for the given node in InputFiles/CRDC/MetadataData/&lt;tcName&gt;/expected-ValidationResults/ */
@@ -1249,6 +1307,50 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
+	 * Wait for a visible enabled option in any open MUI listbox, then click it.
+	 * Katalon 11 sets implicit wait to 0 and Selenium findElement returns leftover
+	 * hidden menus, so we must wait for a displayed li ourselves.
+	 * Playwright auto-waits for a visible option before click, so this helper
+	 * should not be ported; use getByRole option (or equivalent) instead.
+	 */
+	private void clickVisibleListboxOption(WebDriver driver, String optionText) {
+		String escaped = optionText == null ? "" : optionText.replace("'", "''")
+		String xpath = "//*[@role='listbox']//li[normalize-space()='" + escaped + "']"
+		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(10)).until { WebDriver d ->
+			List<WebElement> found = d.findElements(By.xpath(xpath))
+			return found.find { it.isDisplayed() && it.isEnabled() }
+		}
+		opt.click()
+	}
+
+	/**
+	 * Open a Validation Results filter dropdown and select an option.
+	 * Retries once if the menu did not open or the option was not visible.
+	 * This retry is a Katalon 11 / Selenium race workaround (dropdown click vs menu paint).
+	 * Playwright retries the click until the option is actionable, so do not port this loop.
+	 */
+	private void openFilterDropdownAndSelect(WebDriver driver, String dropdownObjectPath, String optionText) {
+		WebUI.waitForElementClickable(findTestObject(dropdownObjectPath), 35)
+		Exception last = null
+		for (int attempt = 1; attempt <= 2; attempt++) {
+			try {
+				WebUI.click(findTestObject(dropdownObjectPath))
+				clickVisibleListboxOption(driver, optionText)
+				return
+			} catch (Exception e) {
+				last = e
+				KeywordUtil.logInfo("openFilterDropdownAndSelect: attempt " + attempt + " failed for '" + optionText + "': " + e.getMessage())
+				try {
+					new Actions(driver).sendKeys(Keys.ESCAPE).perform()
+				} catch (Exception ignored) {
+				}
+				WebUI.delay(0.5)
+			}
+		}
+		throw last
+	}
+
+	/**
 	 * Shared Validation Results filter application used by both table verification flows.
 	 * Keeps one source of truth for node/severity/issueType interactions.
 	 */
@@ -1258,29 +1360,15 @@ class DataSubmissions extends TestRunner {
 		}
 		WebUI.delay(1)
 		Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
-		WebUI.waitForElementClickable(findTestObject("CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn"), 35)
-		WebUI.click(findTestObject("CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn"))
-		WebUI.delay(1)
 		WebDriver driver = DriverFactory.getWebDriver()
-		if(node.equals("datafile")) {
-			node=node.replaceAll("datafile", "data file")
+		if (node.equals("datafile")) {
+			node = node.replaceAll("datafile", "data file")
 		}
-		WebElement nodeOpt = driver.findElement(By.xpath("//li[normalize-space(text())='" + node + "']"))
-		nodeOpt.click()
-		WebUI.delay(1)
-		WebUI.waitForElementClickable(findTestObject("CRDC/DataSubmissions/Validation/ValidationResults_Severity-Ddn"), 10)
-		WebUI.click(findTestObject("CRDC/DataSubmissions/Validation/ValidationResults_Severity-Ddn"))
-		WebUI.delay(1)
-		WebElement sevOpt = driver.findElement(By.xpath("//li[normalize-space(text())='" + severity + "']"))
-		sevOpt.click()
-		WebUI.delay(1)
-		WebUI.waitForElementClickable(findTestObject("CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn"), 10)
+		openFilterDropdownAndSelect(driver, "CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn", node)
 		Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
-		WebUI.click(findTestObject("CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn"))
-		WebUI.delay(1)
-		WebElement issueOpt = driver.findElement(By.xpath("//li[normalize-space(text())='" + issueType + "']"))
-		issueOpt.click()
-		WebUI.delay(2)
+		openFilterDropdownAndSelect(driver, "CRDC/DataSubmissions/Validation/ValidationResults_Severity-Ddn", severity)
+		Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+		openFilterDropdownAndSelect(driver, "CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn", issueType)
 		Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
 		WebUI.delay(1)
 		if (includeLogs) {
@@ -1364,7 +1452,7 @@ class DataSubmissions extends TestRunner {
 	@Keyword
 	void verifyValidationResultsVsExpected(String tcName, String node, String severity, String issueType) {
 		KeywordUtil.logInfo("--- Verifying Validation Results for node: " + node + ", severity: " + severity + ", issueType: " + issueType + " ---")
-		Map<String, String> mappings = loadValidationResultsMappings()
+		Map<String, String> mappings = loadValidationResultsMappings(tcName)
 		String submittedIdColumn = mappings.get(node)
 		if (submittedIdColumn == null || submittedIdColumn.isEmpty()) {
 			KeywordUtil.markFailed("verifyValidationResultsVsExpected: no mapping for node '" + node + "' in ValidationResults-Mappings")
@@ -1376,15 +1464,33 @@ class DataSubmissions extends TestRunner {
 			return
 		}
 		List<List<String>> expectedRows = loadExpectedValidationResultsTsv(tsvPath, submittedIdColumn, severity, issueType)
-		List<List<String>> actualRows = readValidationResultsTableFromUI(node, severity, issueType)
+		// The table is re-rendered after each filter change and can be empty or partial for a few seconds,
+		// so a single read can miss rows that exist. Re-read (which re-applies the filters) until every
+		// expected Submitted Identifier is present or the wait time is used up.
+		final int VALIDATION_RESULTS_MAX_WAIT_SECONDS = 30
+		final int VALIDATION_RESULTS_RETRY_DELAY_SECONDS = 5
+		long deadlineMs = System.currentTimeMillis() + VALIDATION_RESULTS_MAX_WAIT_SECONDS * 1000L
 		Map<String, List<String>> actualBySubmittedId = new LinkedHashMap<>()
-		for (List<String> row : actualRows) {
-			if (row.size() < 1 || row.get(0).isEmpty()) continue
-			String id = row.get(0).trim()
-			String actIssue = row.size() >= 2 ? row.get(1) : ""
-			if (!actualBySubmittedId.containsKey(id) || actIssue.equals(issueType)) {
-				actualBySubmittedId.put(id, row)
+		int readAttempt = 0
+		while (true) {
+			readAttempt++
+			List<List<String>> actualRows = readValidationResultsTableFromUI(node, severity, issueType)
+			actualBySubmittedId = new LinkedHashMap<>()
+			for (List<String> row : actualRows) {
+				if (row.size() < 1 || row.get(0).isEmpty()) continue
+				String id = row.get(0).trim()
+				String actIssue = row.size() >= 2 ? row.get(1) : ""
+				if (!actualBySubmittedId.containsKey(id) || actIssue.equals(issueType)) {
+					actualBySubmittedId.put(id, row)
+				}
 			}
+			List<String> missingIds = expectedRows.findAll { !actualBySubmittedId.containsKey(it.get(0)) }.collect { it.get(0) }
+			KeywordUtil.logInfo("verifyValidationResultsVsExpected: read " + readAttempt + " - UI rows=" + actualRows.size()
+					+ ", expected=" + expectedRows.size() + ", missing=" + missingIds.size())
+			if (missingIds.isEmpty() || System.currentTimeMillis() >= deadlineMs) break
+			KeywordUtil.markWarning("verifyValidationResultsVsExpected: expected row(s) not in UI yet " + missingIds + "; waiting "
+					+ VALIDATION_RESULTS_RETRY_DELAY_SECONDS + "s and re-reading")
+			WebUI.delay(VALIDATION_RESULTS_RETRY_DELAY_SECONDS)
 		}
 		List<String> errors = new ArrayList<>()
 		String sectionName = "Validation Results"
@@ -1437,6 +1543,8 @@ class DataSubmissions extends TestRunner {
 	void verifyValidationResultsVsExpectedForTC(String tcName) {
 		TestRunner.clickTab("CRDC/DataSubmissions/Validation/ValidationResults-Tab")
 		TestRunner.clickTab("Object Repository/CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn")
+		WebUI.delay(2)
+		ensureValidationResultsFilterControls()
 		List<String> nodes = listNodesFromExpectedValidationResultsFolder(tcName)
 		if (nodes.isEmpty()) {
 			KeywordUtil.logInfo("verifyValidationResultsVsExpectedForTC: No expected Validation Results files for TC '" + tcName + "'; skipping.")
@@ -1455,6 +1563,43 @@ class DataSubmissions extends TestRunner {
 				verifyValidationResultsVsExpected(tcName, node, severity, issueType)
 			}
 		}
+	}
+
+	/** Locator keys of the three Validation Results filter dropdowns (Expanded view). */
+	private static final List<String> VALIDATION_RESULTS_FILTER_LOCATORS = [
+		"CRDC/DataSubmissions/Validation/ValidationResults_NodeType-Ddn",
+		"CRDC/DataSubmissions/Validation/ValidationResults_Severity-Ddn",
+		"CRDC/DataSubmissions/Validation/ValidationResults_IssueType-Ddn"
+	]
+
+	/** True when the node, severity and issue type dropdowns are all displayed (waits up to timeoutSeconds for each). */
+	private boolean validationResultsFilterControlsPresent(int timeoutSeconds) {
+		for (String locator : VALIDATION_RESULTS_FILTER_LOCATORS) {
+			if (!WebUIUtils.fastElementPresent(locator, timeoutSeconds)) return false
+		}
+		return true
+	}
+
+	/**
+	 * Make sure the Validation Results page is showing the node, severity and issue type dropdowns before filtering.
+	 * Right after the Aggregated/Expanded switch is clicked the page can be in the wrong view or still re-rendering,
+	 * and the dropdowns are missing. If so: wait, then click the switch to change view, then reopen the tab and
+	 * click the switch again. Each step is followed by a check for the dropdowns. Stops the test if they never show up.
+	 */
+	private void ensureValidationResultsFilterControls() {
+		final String switchLocator = "Object Repository/CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn"
+		if (validationResultsFilterControlsPresent(10)) return
+		KeywordUtil.markWarning("Validation Results filter dropdowns not shown after opening the Expanded view; clicking the view switch")
+		TestRunner.clickTab(switchLocator)
+		WebUI.delay(2)
+		if (validationResultsFilterControlsPresent(10)) return
+		KeywordUtil.markWarning("Validation Results filter dropdowns still not shown; reopening the Validation Results tab and clicking the view switch")
+		TestRunner.clickTab("CRDC/DataSubmissions/Validation/ValidationResults-Tab")
+		WebUI.delay(1)
+		TestRunner.clickTab(switchLocator)
+		WebUI.delay(2)
+		if (validationResultsFilterControlsPresent(10)) return
+		KeywordUtil.markFailedAndStop("Validation Results filter dropdowns (node type, severity, issue type) were not shown after switching views")
 	}
 
 	/**
@@ -1485,7 +1630,14 @@ class DataSubmissions extends TestRunner {
 		KeywordUtil.logInfo("--- clickSeeDetailsForSubmittedId: " + submittedIdentifier + " ---")
 		String target = submittedIdentifier?.trim() ?: ""
 
+		// After filters are applied the table can still be empty while it re-renders. Wait for rows to appear.
 		List<WebElement> rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
+		long rowsDeadlineMs = System.currentTimeMillis() + 30000L
+		while ((rows == null || rows.isEmpty()) && System.currentTimeMillis() < rowsDeadlineMs) {
+			KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: no table rows yet, waiting...")
+			WebUI.delay(2)
+			rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
+		}
 		if (rows == null || rows.isEmpty()) {
 			KeywordUtil.markFailed("clickSeeDetailsForSubmittedId: no table rows found")
 			return
@@ -1655,12 +1807,13 @@ class DataSubmissions extends TestRunner {
 		TestRunner.clickTab("CRDC/DataSubmissions/Validation/ValidationResults-Tab")
 		TestRunner.clickTab("Object Repository/CRDC/DataSubmissions/Validation/ValidationResults_AggregatedExpanded-Btn")
 		WebUI.delay(2)
+		ensureValidationResultsFilterControls()
 		List<String> nodes = listNodesFromExpectedValidationResultsFolder(tcName)
 		if (nodes.isEmpty()) {
 			KeywordUtil.logInfo("verifyErrorDetailsForSubmittedIdForTC: No expected Validation Results files for TC '" + tcName + "'; skipping.")
 			return
 		}
-		Map<String, String> mappings = loadValidationResultsMappings()
+		Map<String, String> mappings = loadValidationResultsMappings(tcName)
 		for (String node : nodes) {
 			String submittedIdColumn = mappings.get(node)
 			if (submittedIdColumn == null || submittedIdColumn.isEmpty()) {
@@ -1683,6 +1836,14 @@ class DataSubmissions extends TestRunner {
 				String issueType = row.get(2)
 				String message = row.get(3)
 				applyValidationResultsFilters(node, severity, issueType)
+				// The table can come back empty after the filters (data is there, the UI just did not show it).
+				// If so, apply the filters once more before looking for the row.
+				List<WebElement> filteredRows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
+				if (filteredRows == null || filteredRows.isEmpty()) {
+					KeywordUtil.markWarning("verifyErrorDetailsForSubmittedIdForTC: table empty after filters (" + node + " / " + severity + " / " + issueType + "); applying filters once more")
+					WebUI.delay(2)
+					applyValidationResultsFilters(node, severity, issueType)
+				}
 				verifyErrorDetailsForSubmittedId(submittedId, [
 					[severity: severity, message: message]
 				])
@@ -1802,7 +1963,7 @@ class DataSubmissions extends TestRunner {
 		WebUI.delay(5)
 		TestRunner.clickTab('CRDC/DataSubmissions/Upload-Btn')
 		WebUI.delay(10)
-		Utils.waitForElementToDisappear('CRDC/DataSubmissions/Validation/Uploading-Text', 60)
+		Utils.waitForElementToDisappear('CRDC/DataSubmissions/Validation/Uploading-Text', 180)
 	}
 
 	/**
@@ -2085,7 +2246,7 @@ class DataSubmissions extends TestRunner {
 		String normalizedTarget = study.replaceAll(/\s+/, ' ').trim()
 		String studyOptionXpath = "//div[contains(@class,'MuiMenu-paper')]//li[contains(@data-testid,'study-option')]"
 
-		WebDriverWait menuWait = new WebDriverWait(driver, 10)
+		WebDriverWait menuWait = new WebDriverWait(driver, Duration.ofSeconds(10))
 		menuWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(studyOptionXpath)))
 
 		List<WebElement> studyDropdownOptions = driver.findElements(By.xpath(studyOptionXpath))
