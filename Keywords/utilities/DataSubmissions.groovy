@@ -12,6 +12,7 @@ import org.openqa.selenium.By
 import org.openqa.selenium.JavascriptExecutor
 import org.openqa.selenium.Keys
 import org.openqa.selenium.StaleElementReferenceException
+import org.openqa.selenium.TimeoutException
 import org.openqa.selenium.WebDriver
 import org.openqa.selenium.WebElement
 import org.apache.poi.ss.usermodel.Row
@@ -1307,9 +1308,11 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
-	 * Wait for an enabled option in the last visible MUI listbox, then click it.
+	 * Wait for an enabled option in any visible MUI listbox, then click it.
 	 * Katalon 11 sets implicit wait to 0 and Selenium findElement returns leftover
-	 * hidden menus, so we ignore non-displayed listboxes.
+	 * hidden menus, so we ignore non-displayed listboxes. Search every visible
+	 * listbox (not only the last one) because a leftover Severity/Issue Type menu
+	 * can still be displayed when Node Type opens.
 	 * MUI listboxes clip options outside the scrollport; Selenium isDisplayed is
 	 * then false even when the option exists. Playwright auto-scrolls before click.
 	 * scrollIntoView is used because there is no Selenium API to scroll an inner
@@ -1319,25 +1322,54 @@ class DataSubmissions extends TestRunner {
 		String escaped = optionText == null ? "" : optionText.replace("'", "''")
 		String optionXpath = ".//li[normalize-space()='" + escaped + "']"
 		JavascriptExecutor js = (JavascriptExecutor) driver
-		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(10)).until { WebDriver d ->
-			List<WebElement> boxes = d.findElements(By.xpath("//*[@role='listbox']"))
-			WebElement box = null
-			for (int i = boxes.size() - 1; i >= 0; i--) {
-				if (boxes.get(i).isDisplayed()) {
-					box = boxes.get(i)
-					break
+		try {
+			WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(10)).until { WebDriver d ->
+				List<WebElement> boxes = d.findElements(By.xpath("//*[@role='listbox']"))
+				for (int i = boxes.size() - 1; i >= 0; i--) {
+					WebElement box = boxes.get(i)
+					if (!box.isDisplayed()) continue
+					List<WebElement> found = box.findElements(By.xpath(optionXpath))
+					if (found.isEmpty()) continue
+					WebElement candidate = found.get(0)
+					if (!(candidate.isDisplayed() && candidate.isEnabled())) {
+						js.executeScript("arguments[0].scrollIntoView({block:'nearest'});", candidate)
+					}
+					if (candidate.isDisplayed() && candidate.isEnabled()) return candidate
 				}
+				return null
 			}
-			if (box == null) return null
-			List<WebElement> found = box.findElements(By.xpath(optionXpath))
-			if (found.isEmpty()) return null
-			WebElement candidate = found.get(0)
-			if (!(candidate.isDisplayed() && candidate.isEnabled())) {
-				js.executeScript("arguments[0].scrollIntoView({block:'nearest'});", candidate)
-			}
-			return (candidate.isDisplayed() && candidate.isEnabled()) ? candidate : null
+			opt.click()
+		} catch (TimeoutException e) {
+			logOpenListboxState(driver, optionText)
+			throw e
 		}
-		opt.click()
+	}
+
+	/**
+	 * Log every open listbox and its option texts after a wait timeout.
+	 * Distinguishes menu-never-opened from option-not-in-list from leftover menus.
+	 */
+	private void logOpenListboxState(WebDriver driver, String optionText) {
+		List<WebElement> boxes = driver.findElements(By.xpath("//*[@role='listbox']"))
+		KeywordUtil.logInfo("clickVisibleListboxOption: timed out for '" + optionText + "'; listboxes=" + boxes.size())
+		for (int i = 0; i < boxes.size(); i++) {
+			WebElement box = boxes.get(i)
+			boolean displayed = false
+			try {
+				displayed = box.isDisplayed()
+			} catch (Exception ignored) {
+			}
+			List<String> texts = new ArrayList<>()
+			try {
+				for (WebElement li : box.findElements(By.xpath(".//li"))) {
+					String t = li.getAttribute("textContent")
+					if (t != null) t = t.trim()
+					if (t != null && !t.isEmpty()) texts.add(t)
+				}
+			} catch (Exception ignored) {
+			}
+			KeywordUtil.logInfo("  listbox[" + i + "] displayed=" + displayed + " options=" + texts)
+		}
 	}
 
 	/**
