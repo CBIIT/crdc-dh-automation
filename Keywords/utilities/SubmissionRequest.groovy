@@ -2246,9 +2246,8 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 		WebUI.click(findTestObject(actionBtnPath))
 		WebUI.waitForElementPresent(findTestObject(commentPath), 10)
 		WebUI.waitForElementVisible(findTestObject(commentPath), 10)
-		// setText on the MUI review-comment field does not update react-hook-form, so Confirm stays disabled. Native click then sendKeys fires onChange.
 		WebUI.click(findTestObject(commentPath))
-		WebUI.sendKeys(findTestObject(commentPath), comment)
+		fillReviewCommentField(commentPath, comment)
 		WebUI.waitForElementClickable(findTestObject(confirmPath), 10)
 		WebUI.click(findTestObject(confirmPath))
 		WebUI.delay(2)
@@ -2791,6 +2790,37 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
+	 * Fill the Slate review-comment editor. Short strings use sendKeys (same as a user typing).
+	 * Long strings are pasted in one ClipboardEvent so 10k characters do not take ~90s.
+	 * Do not use WebUI.setText here: this field is a contenteditable Slate editor bound to
+	 * react-hook-form, so setText updates the DOM but RHF never sees onChange (Confirm stays
+	 * disabled and the character counter/limit error do not update).
+	 */
+	private static void fillReviewCommentField(String commentPath, String text) {
+		if (text == null) {
+			return
+		}
+		if (text.length() <= 200) {
+			WebUI.sendKeys(findTestObject(commentPath), text)
+			return
+		}
+		String xpath = TestRunner.givexpath(commentPath)
+		WebDriver driver = DriverFactory.getWebDriver()
+		WebElement el = driver.findElement(By.xpath(xpath))
+		KeywordUtil.logInfo("fillReviewCommentField: pasting " + text.length() + " characters")
+		// JS paste (not setText): fires the same input path as a real paste so react-hook-form updates.
+		((JavascriptExecutor) driver).executeScript(
+			"var el = arguments[0]; var text = arguments[1];" +
+			"el.focus();" +
+			"var dt = new DataTransfer();" +
+			"dt.setData('text/plain', text);" +
+			"var ev = new Event('paste', { bubbles: true, cancelable: true });" +
+			"Object.defineProperty(ev, 'clipboardData', { value: dt });" +
+			"el.dispatchEvent(ev);",
+			el, text)
+	}
+
+	/**
 	 * On an open Reject ReviewFormDialog: type hello and check counter 5 / limit; then set limit+1 characters,
 	 * click Confirm, and check the max-length validation message. Does not complete reject.
 	 * @param maxLimit Maximum allowed characters (default 10000).
@@ -2815,7 +2845,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 		WebUI.click(findTestObject(REJECT_DIALOG_COMMENT))
 		WebUIUtils.clearTextfieldByOs(REJECT_DIALOG_COMMENT)
-		WebUI.sendKeys(findTestObject(REJECT_DIALOG_COMMENT), 'z'.repeat(maxLimit + 1))
+		fillReviewCommentField(REJECT_DIALOG_COMMENT, 'z'.repeat(maxLimit + 1))
 		WebUI.delay(2)
 
 		WebUI.click(findTestObject(REJECT_DIALOG_CONFIRM))
