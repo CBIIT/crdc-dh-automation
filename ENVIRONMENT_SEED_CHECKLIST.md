@@ -251,6 +251,7 @@ These are **not** recreated in Hub UI; they break until updated:
 
 | Suite | Extra seed beyond §1–4 |
 |---|---|
+| **CRDC_Regression** | Serial mega suite. **EnableAllPermissions is first and last** (restore after PBAC TC11–TC15). Union of SR (incl. 3948/3798/2226), API, Auxiliary (not Vision), GC DV/DFU/DSFlow, ICDC, CTDC, and PBAC (TC01–TC17 plus 502/2175). Needs every focused-suite seed except EmailNotifications. Do not run in parallel with other Hub jobs on the same env. |
 | **CRDC_Smoke** | **Run EnableAllPermissions before Smoke** (it is not the first case in the suite XML). TC10/TC08/TC09/TC12 need existing list rows (§5.2). GC studies. CLI temp credentials healthy. |
 | **CRDC_DataValidation** | All GC validation studies including **3140 dbGaP** and **3839 approved SR**. 2554 uses default autoQA. |
 | **CRDC_DSFlow** | EnableAllPermissions. CV studies clean of Submitted/Released. |
