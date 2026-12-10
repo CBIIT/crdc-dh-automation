@@ -2359,6 +2359,25 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
+	 * Stop if the open submission's Data Commons header is not expected.
+	 * TC23 uses this so a Delete Complete cannot run against CDS when the script asked for GC.
+	 */
+	@Keyword
+	static void verifyDataCommonsIs(String expected) {
+		WebDriver driver = DriverFactory.getWebDriver()
+		String actual = getHeaderValueByLabel(driver, "Data Commons")
+		if (!actual) {
+			actual = getHeaderValueByLabelOrAria(driver, "Data Commons")
+		}
+		String normExp = expected?.replaceAll(/\s+/, ' ')?.trim() ?: ""
+		String normAct = actual?.replaceAll(/\s+/, ' ')?.trim() ?: ""
+		if (!normExp.equals(normAct)) {
+			KeywordUtil.markFailedAndStop("Data Commons header is '${actual}', expected '${expected}'.")
+		}
+		KeywordUtil.logInfo("Data Commons header is ${actual}")
+	}
+
+	/**
 	 * Verify data submission header fields and tooltips (Study, Program, Collaborators) against expected* values.
 	 * Expected values come from: login (expectedSubmitter), createDataSubmission (expectedSubmissionName, expectedDataCommons),
 	 * hardcoded defaults (expectedStudy, expectedProgram, expectedDataConcierge), and captureDataSubmissionHeaderExpectedValues() for the rest.

@@ -45,6 +45,7 @@ WebUI.delay(2)
 CustomKeywords.'utilities.DataSubmissionsList.failIfSubmittedOrReleasedExistForStudy'('AutomationQA_Study')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only','GC','autoQA - AutomationQA_Study')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+CustomKeywords.'utilities.DataSubmissions.verifyDataCommonsIs'('GC')
 CustomKeywords.'utilities.WebUIUtils.verifyButtonEnabled'(findTestObject('CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationType-Both-RadioBtn'), false)
 CustomKeywords.'utilities.WebUIUtils.verifyButtonEnabled'(findTestObject('CRDC/AILocators/DataSubmissions/Detail/ValidationControls/ValidationType-DataFiles-RadioBtn'), false)
 CustomKeywords.'utilities.DataSubmissions.uploadFolder'('CRDCDH-1042')
@@ -83,6 +84,7 @@ CustomKeywords.'utilities.SubmissionRequest.loginToCrdcOtp'('Submitter')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('delete', 'metadata only','GC','autoQA - AutomationQA_Study')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+CustomKeywords.'utilities.DataSubmissions.verifyDataCommonsIs'('GC')
 CustomKeywords.'utilities.DataSubmissions.uploadFolder'('CRDCDH-1042-2')
 //WebUI.delay(3)
 CustomKeywords.'utilities.WebUIUtils.waitUntilElementTextEquals'(findTestObject('CRDC/DataSubmissions/Validation/DSDashboard-Status-Lbl'), 'In Progress', 30)
@@ -114,7 +116,7 @@ CustomKeywords.'utilities.DatabaseUtils.connectFromGlobalVariable'()
 Map statusReleased = [
 	status       : "Released",
 	submissionID : deleteTargetSubId,
-	nodeID	 : "auto_cons_1"
+	nodeID	 : "d1042_cons_1"
 ]
 def record1 = CustomKeywords.'utilities.DatabaseUtils.findRecordFromDataFile'("Data Files/CRDC/DataSubmissions/DBQueries", "status", statusReleased)
 CustomKeywords.'utilities.DatabaseUtils.verifyRecordReturned'(record1)
@@ -123,7 +125,7 @@ CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/
 Map statusDeleted = [
 	status       : "Deleted",
 	submissionID : deleteTargetSubId,
-	nodeID	 : "auto_cons_1"
+	nodeID	 : "d1042_cons_1"
 ]
 CustomKeywords.'utilities.DatabaseUtils.waitForRecordFromDataFile'("Data Files/CRDC/DataSubmissions/DBQueries", "status", statusDeleted, 60)
 CustomKeywords.'utilities.DatabaseUtils.close'()

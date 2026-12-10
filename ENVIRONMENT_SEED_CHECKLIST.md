@@ -198,7 +198,9 @@ Manual seed (test does **not** create the DS):
 4. Validate, Submit, DCP Cross-validate / Release so it appears in **Data Explorer**
 5. Filter Explorer by study acronym `automation_CompletedStudy`
 
-Known: this test has been a Hub bug in some envs; still reseed the study/DS so it is not a false “missing fixture” failure.
+Do **not** share CRDCDH-3026 node IDs (`hello1`, `auto_cons_*`, `AUTOPROGRAM`, the seed file GUIDs) with other tests. Hub `release` is keyed by data commons + node type + node ID, so a Delete Complete on those IDs removes the study from Data Explorer even when the Hub study is different. CRDCDH-1042 / 1042-2 use `d1042_*` / `D1042PGM` for this reason.
+
+Known: Explorer visibility is the Released `study` node in `release`, not `submissions.status=Completed`. After a colliding Delete, re-Release+Complete the 3026 New/Update DS; a full env reseed is not required.
 
 ### 5.4 Header assertions (TC01 VerifyDataSubmissionHeaders)
 
