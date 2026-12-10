@@ -361,7 +361,21 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 			String programTitleBase = findTestData(fPath).getValue('program-title', dataRowNum)
 			programTitleBase = (programTitleBase != null) ? programTitleBase.toString() : ""
 			lastEnteredProgramName = programTitleBase + programTimeStamp
-			WebUI.setText(findTestObject(ePath+'ProgramTitle-TxtBx'), lastEnteredProgramName);
+			TestObject programTitleTo = findTestObject(ePath+'ProgramTitle-TxtBx')
+			WebUI.waitForElementPresent(programTitleTo, 10)
+			boolean titleEnabled = false
+			for (int i = 0; i < 10; i++) {
+				WebElement titleEl = WebUI.findWebElement(programTitleTo, 5)
+				if (titleEl != null && titleEl.isEnabled()) {
+					titleEnabled = true
+					break
+				}
+				WebUI.delay(1)
+			}
+			if (!titleEnabled) {
+				KeywordUtil.markFailedAndStop("selected an existing program, not Other")
+			}
+			WebUI.setText(programTitleTo, lastEnteredProgramName);
 			WebUI.setText(findTestObject(ePath+'ProgAbbre-Txtbx'), findTestData(fPath).getValue('prog-abbreviation', dataRowNum)+programTimeStamp);
 			WebUI.setText(findTestObject(ePath+'ProgDescrptn-Txtbx'), findTestData(fPath).getValue('prog-description', dataRowNum));
 		}else if(ddValueToSelect.contains("CCDI")) {
@@ -833,14 +847,21 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 
 	/**
-	 * Waits for a MUI list option (CrdcDdValue) to be visible, then clicks it.
-	 * The option is not in the DOM until the list finishes opening.
-	 * @param optionLabel Text of the option; stored in CrdcUiElement for the CrdcDdValue xpath
+	 * Clicks an option in the open MUI listbox by exact visible text.
+	 * Scoped to the last open listbox so a long Program list cannot match
+	 * another node that merely contains the label (e.g. contains Other).
+	 * Scrolls the option into view, then clicks.
+	 * @param optionLabel Exact option text (e.g. Other)
 	 */
 	private static void clickCrdcDropdownValue(String optionLabel) {
 		GlobalVariable.CrdcUiElement = optionLabel
-		TestObject option = findTestObject('CRDC/SubmissionRequest/CrdcDdValue')
-		WebUI.waitForElementVisible(option, 10)
+		String escaped = optionLabel == null ? "" : optionLabel.replace("'", "''")
+		TestObject option = new TestObject('CrdcListboxOption')
+		option.addProperty('xpath', ConditionType.EQUALS,
+				"(//*[@role='listbox'])[last()]//li[normalize-space()='" + escaped + "']", true)
+		WebUI.waitForElementPresent(option, 10)
+		WebUIUtils.scrollToElement(option, 10)
+		WebUI.waitForElementClickable(option, 10)
 		WebUI.click(option)
 	}
 
