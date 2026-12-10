@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <TestSuiteEntity>
-   <description>Full CRDC regression: all test cases under Test Cases/CRDC except CTDC and ICDC trees, SuiteSetup/EnableAllPermissions, CRDC_NotCompatibleOnJenkins cases, and AuxiliaryTests/TC17_VisionScreenshotComparison. Submission Request folder tests and TC12_SubmissionRequestsListAndFilter are at the top; remaining cases follow prior order.</description>
+   <description>Full CRDC regression: all test cases under Test Cases/CRDC except CTDC and ICDC trees, SuiteSetup/EnableAllPermissions, and AuxiliaryTests/TC17_VisionScreenshotComparison. Submission Request folder tests and TC12_SubmissionRequestsListAndFilter are at the top; remaining cases follow prior order.</description>
    <name>CRDC_Regression</name>
    <tag></tag>
    <isRerun>false</isRerun>
@@ -394,6 +394,27 @@
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
       <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-3027-Partial/TC31_CRDC-3027-CLIBadArchiveManifestMd5</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>15b04545-35f8-4652-86ae-7f247395bb37</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-3027-Partial/TC32_CRDC-3027-CLIBadArchiveManifestFileSize</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>c8e4d2a1-7b90-4f3e-9c12-5a6d8e0f1b23</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-3027-Partial/TC29_CRDC-3027-VerifyZipDataFileUploadViaCLI</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>d9f5e3b2-8c01-4a4f-ad23-6b7e9f102c34</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-2765-Partial/TC28_VerifyUnicodeDataFileUploadViaCLI</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
    <testCaseLink>

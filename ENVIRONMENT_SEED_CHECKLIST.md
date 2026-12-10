@@ -252,7 +252,7 @@ These are **not** recreated in Hub UI; they break until updated:
 | **CRDC_Smoke** | **Run EnableAllPermissions before Smoke** (it is not the first case in the suite XML). TC10/TC08/TC09/TC12 need existing list rows (§5.2). GC studies. CLI temp credentials healthy. |
 | **CRDC_DataValidation** | All GC validation studies including **3140 dbGaP** and **3839 approved SR**. 2554 uses default autoQA. |
 | **CRDC_DSFlow** | EnableAllPermissions. CV studies clean of Submitted/Released. |
-| **CRDC_DataFileUpload** | EnableAllPermissions. `autoQA` GC. CLI + temp credentials. |
+| **CRDC_DataFileUpload** | EnableAllPermissions. `autoQA` GC. CLI + temp credentials. Includes zip/unicode CLI cases (TC28, TC29, TC32); there is no separate Jenkins-only suite. |
 | **CRDC_ICDCSuite** / **CRDC_CTDCSuite** | Same `autoQA - AutomationQA_Study` selectable for ICDC/CTDC. CV + 3839 studies per commons. |
 | **CRDC_SubmissionRequests** | Institutions + Submitter/Fedlead. Tests create SRs. |
 | **CRDC_PBAC** | All six users. Master can edit role matrices. Unchecked suite **strips** permissions — run EnableAllPermissions after. |
