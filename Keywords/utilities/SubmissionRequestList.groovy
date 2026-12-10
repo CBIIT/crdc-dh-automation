@@ -591,6 +591,8 @@ class SubmissionRequestList extends TestRunner {
 	/**
 	 * Assert Reopen control visibility on the single row matching studyToken (Study column) and srfVersion.
 	 * Locates Reopen via Reopen-Btn Object Repository xpath scoped to the matched row.
+	 * Sets implicit wait to 0 for the row scan so missing truncated-text wrappers and a missing Reopen
+	 * button do not each block for the full driver timeout (same pattern as readSubmissionRequestsTableRowsFromDom).
 	 */
 	@Keyword
 	static void assertReopenOnRowWithSrVersion(String studyToken, int srfVersion, boolean expectedVisible) {
@@ -608,18 +610,24 @@ class SubmissionRequestList extends TestRunner {
 		String token = studyToken.trim().toLowerCase()
 		boolean rowFound = false
 		boolean present = false
-		for (WebElement row : getListTableRows()) {
-			List<String> cells = rowCellTexts(row)
-			if (cells.size() <= Math.max(studyCol, srfCol)) continue
-			String studyCell = cells[studyCol] ?: ''
-			if (!studyCell.toLowerCase().contains(token)) continue
-			String verText = cells[srfCol]?.trim()
-			if (!verText?.isInteger() || verText.toInteger() != srfVersion) continue
-			rowFound = true
-			String reopenXpath = TestRunner.givexpath('CRDC/AILocators/SubmissionRequests/List/Reopen-Btn')
-			if (reopenXpath.startsWith('//')) reopenXpath = '.' + reopenXpath
-			present = !row.findElements(By.xpath(reopenXpath)).isEmpty()
-			break
+		WebDriver driver = DriverFactory.getWebDriver()
+		try {
+			driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(0))
+			for (WebElement row : getListTableRows()) {
+				List<String> cells = rowCellTexts(row)
+				if (cells.size() <= Math.max(studyCol, srfCol)) continue
+				String studyCell = cells[studyCol] ?: ''
+				if (!studyCell.toLowerCase().contains(token)) continue
+				String verText = cells[srfCol]?.trim()
+				if (!verText?.isInteger() || verText.toInteger() != srfVersion) continue
+				rowFound = true
+				String reopenXpath = TestRunner.givexpath('CRDC/AILocators/SubmissionRequests/List/Reopen-Btn')
+				if (reopenXpath.startsWith('//')) reopenXpath = '.' + reopenXpath
+				present = !row.findElements(By.xpath(reopenXpath)).isEmpty()
+				break
+			}
+		} finally {
+			driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10))
 		}
 		if (!rowFound) {
 			KeywordUtil.markFailed("assertReopenOnRowWithSrVersion: no row for study token and SRF version " + srfVersion)
