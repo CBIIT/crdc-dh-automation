@@ -408,12 +408,12 @@ ${manifestBlock}               retries: ${retries}
 
 	/**
 	 * Verifies the CLI output string contains expected success indicators.
-	 * Fails the test if any required pattern is missing.
+	 * Returns true when they are present. Marks the test failed and returns false otherwise.
 	 */
-	private static void verifyCliUploadOutput(String output) {
+	private static boolean verifyCliUploadOutput(String output) {
 		if (output == null || output.isEmpty()) {
 			KeywordUtil.markFailed("CliUploader: CLI output is empty; cannot verify.")
-			return
+			return false
 		}
 		List<String> errors = []
 		if (!output.contains("Files failed: 0")) {
@@ -443,10 +443,11 @@ ${manifestBlock}               retries: ${retries}
 		}
 		if (!errors.isEmpty()) {
 			KeywordUtil.logInfo("CliUploader verification failed:\n" + output)
-			KeywordUtil.markWarning("CliUploader: CLI log verification failed: " + errors.join("; "))
-		} else {
-			KeywordUtil.logInfo("CliUploader: CLI output verification passed (Files failed: 0, File uploading completed!, Files processed/copied present).")
+			KeywordUtil.markFailed("CliUploader: CLI log verification failed: " + errors.join("; "))
+			return false
 		}
+		KeywordUtil.logInfo("CliUploader: CLI output verification passed (Files failed: 0, File uploading completed!, Files processed/copied present).")
+		return true
 	}
 
 	/**
@@ -1151,7 +1152,9 @@ ${manifestBlock}               retries: ${retries}
 				KeywordUtil.markFailed("CliUploader: upload failed. Check log (e.g. permission to run batch operation).")
 				return
 			}
-			verifyCliUploadOutput(output)
+			if (!verifyCliUploadOutput(output)) {
+				return
+			}
 			WebUI.refresh()
 			KeywordUtil.logInfo("CliUploader: upload completed successfully.\n" + output)
 		} finally {

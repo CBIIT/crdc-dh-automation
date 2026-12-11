@@ -114,7 +114,7 @@ CustomKeywords.'utilities.DatabaseUtils.connectFromGlobalVariable'()
 Map statusReleased = [
 	status       : "Released",
 	submissionID : deleteTargetSubId,
-	nodeID	 : "auto_cons_1"
+	nodeID	 : "d1042_cons_1"
 ]
 def record1 = CustomKeywords.'utilities.DatabaseUtils.findRecordFromDataFile'("Data Files/CRDC/DataSubmissions/DBQueries", "status", statusReleased)
 CustomKeywords.'utilities.DatabaseUtils.verifyRecordReturned'(record1)
@@ -123,7 +123,7 @@ CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/
 Map statusDeleted = [
 	status       : "Deleted",
 	submissionID : deleteTargetSubId,
-	nodeID	 : "auto_cons_1"
+	nodeID	 : "d1042_cons_1"
 ]
 CustomKeywords.'utilities.DatabaseUtils.waitForRecordFromDataFile'("Data Files/CRDC/DataSubmissions/DBQueries", "status", statusDeleted, 60)
 CustomKeywords.'utilities.DatabaseUtils.close'()

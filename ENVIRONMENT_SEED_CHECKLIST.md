@@ -198,7 +198,9 @@ Manual seed (test does **not** create the DS):
 4. Validate, Submit, DCP Cross-validate / Release so it appears in **Data Explorer**
 5. Filter Explorer by study acronym `automation_CompletedStudy`
 
-Known: this test has been a Hub bug in some envs; still reseed the study/DS so it is not a false “missing fixture” failure.
+Do **not** share CRDCDH-3026 node IDs (`hello1`, `auto_cons_*`, `AUTOPROGRAM`, the seed file GUIDs) with other tests. Hub `release` is keyed by data commons + node type + node ID, so a Delete Complete on those IDs removes the study from Data Explorer even when the Hub study is different. CRDCDH-1042 / 1042-2 use `d1042_*` / `D1042PGM` for this reason.
+
+Known: Explorer visibility is the Released `study` node in `release`, not `submissions.status=Completed`. After a colliding Delete, re-Release+Complete the 3026 New/Update DS; a full env reseed is not required.
 
 ### 5.4 Header assertions (TC01 VerifyDataSubmissionHeaders)
 
@@ -249,10 +251,11 @@ These are **not** recreated in Hub UI; they break until updated:
 
 | Suite | Extra seed beyond §1–4 |
 |---|---|
+| **CRDC_Regression** | Serial mega suite. **EnableAllPermissions is first and last** (restore after PBAC TC11–TC15). Union of SR (incl. 3948/3798/2226), API, Auxiliary (not Vision), GC DV/DFU/DSFlow, ICDC, CTDC, and PBAC (TC01–TC17 plus 502/2175). Needs every focused-suite seed except EmailNotifications. Do not run in parallel with other Hub jobs on the same env. |
 | **CRDC_Smoke** | **Run EnableAllPermissions before Smoke** (it is not the first case in the suite XML). TC10/TC08/TC09/TC12 need existing list rows (§5.2). GC studies. CLI temp credentials healthy. |
 | **CRDC_DataValidation** | All GC validation studies including **3140 dbGaP** and **3839 approved SR**. 2554 uses default autoQA. |
 | **CRDC_DSFlow** | EnableAllPermissions. CV studies clean of Submitted/Released. |
-| **CRDC_DataFileUpload** | EnableAllPermissions. `autoQA` GC. CLI + temp credentials. |
+| **CRDC_DataFileUpload** | EnableAllPermissions. `autoQA` GC. CLI + temp credentials. Includes zip/unicode CLI cases (TC28, TC29, TC32); there is no separate Jenkins-only suite. |
 | **CRDC_ICDCSuite** / **CRDC_CTDCSuite** | Same `autoQA - AutomationQA_Study` selectable for ICDC/CTDC. CV + 3839 studies per commons. |
 | **CRDC_SubmissionRequests** | Institutions + Submitter/Fedlead. Tests create SRs. |
 | **CRDC_PBAC** | All six users. Master can edit role matrices. Unchecked suite **strips** permissions — run EnableAllPermissions after. |
