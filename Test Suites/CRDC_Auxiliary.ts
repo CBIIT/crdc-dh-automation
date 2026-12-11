@@ -33,13 +33,6 @@
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
    <testCaseLink>
-      <guid>e0dc5103-b6ec-4d47-8339-1ebcfa0d9114</guid>
-      <isReuseDriver>false</isReuseDriver>
-      <isRun>false</isRun>
-      <testCaseId>Test Cases/CRDC/AuxiliaryTests/TC11_MongoDBQuerySubmissions</testCaseId>
-      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
-   </testCaseLink>
-   <testCaseLink>
       <guid>5f1fed40-91e7-460e-a4c9-755c066bd807</guid>
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
