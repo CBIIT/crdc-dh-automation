@@ -40,6 +40,20 @@ class CliUploader {
 	private static final String TYPE_DATA_FILE = "data file"
 	private static final String TYPE_METADATA = "metadata"
 
+	/** Pre-manifest filename (exact). Fallback is another *manifest.tsv such as GCFile_manifest.tsv. */
+	private static final String PRE_MANIFEST_NAME = "manifest.tsv"
+	/** Zip archive manifest; must not be used as the CLI pre-manifest. */
+	private static final String ARCHIVE_MANIFEST_NAME = "zip-archive-manifest.tsv"
+
+	/** Allow file lastModified to be slightly before lastCliRunStartedAtMs (FS timestamp granularity). */
+	private static final long CLI_RUN_FILE_SKEW_MS = 2000L
+
+	/** Set at the start of each uploadFilesViaCli process so verify methods ignore leftover tmp files. */
+	private static long lastCliRunStartedAtMs = 0L
+
+	/** Report path parsed from this run's CLI stdout when present. */
+	private static File lastUploadReportFromThisRun = null
+
 	/** Normalize user dataType to CLI type; returns null if invalid. */
 	private static String normalizeDataType(String dataType) {
 		if (dataType == null || dataType.trim().isEmpty()) return null
@@ -69,6 +83,11 @@ class CliUploader {
 		return RunConfiguration.getProjectDir() + "/InputFiles/CRDC/MetadataData/"+testName+"/Metadata"
 	}
 
+	/**
+	 * Pre-manifest for a DataFiles folder. Prefers manifest.tsv, skips zip-archive-manifest.tsv
+	 * and *-final.tsv leftovers, otherwise uses another *manifest.tsv (e.g. GCFile_manifest.tsv).
+	 * Same rules as Playwright find_manifest; listFiles order must not pick the archive manifest.
+	 */
 	private static String getManifestPath(String manifestFolder) {
 
 		File dir = new File(
@@ -79,14 +98,26 @@ class CliUploader {
 			return null
 		}
 
-		File manifestFile = dir.listFiles()
-				?.find { it.isFile() && it.name.toLowerCase().endsWith("manifest.tsv") }
+		File[] listed = dir.listFiles()
+		if (listed == null) {
+			KeywordUtil.markFailed("Could not list DataFiles directory: " + dir.getAbsolutePath())
+			return null
+		}
+		List<File> candidates = listed.toList().findAll { File f ->
+			f.isFile() &&
+					f.name.toLowerCase().endsWith(PRE_MANIFEST_NAME) &&
+					!f.name.equalsIgnoreCase(ARCHIVE_MANIFEST_NAME) &&
+					!f.name.toLowerCase().contains("-final")
+		}
+		File exact = candidates.find { it.name.equalsIgnoreCase(PRE_MANIFEST_NAME) }
+		File manifestFile = exact != null ? exact : (candidates.isEmpty() ? null : candidates.sort { it.name.toLowerCase() }.get(0))
 
 		if (manifestFile == null) {
-			KeywordUtil.markFailed("No manifest file ending with 'manifest.tsv' found in: " + dir.getAbsolutePath())
+			KeywordUtil.markFailed("No pre-manifest (*manifest.tsv, not zip-archive-manifest or -final) found in: " + dir.getAbsolutePath())
 			return null
 		}
 
+		KeywordUtil.logInfo("CliUploader: using pre-manifest " + manifestFile.getName() + " in " + dir.getAbsolutePath())
 		return manifestFile.getAbsolutePath()
 	}
 
@@ -105,7 +136,7 @@ class CliUploader {
 			KeywordUtil.markFailed("Archive manifest directory not found: " + dir.getAbsolutePath())
 			return null
 		}
-		File archiveManifest = new File(dir, "zip-archive-manifest.tsv")
+		File archiveManifest = new File(dir, ARCHIVE_MANIFEST_NAME)
 		if (!archiveManifest.exists() || !archiveManifest.isFile()) {
 			KeywordUtil.markFailed("Zip archive manifest not found: " + archiveManifest.getAbsolutePath())
 			return null
@@ -450,8 +481,41 @@ ${manifestBlock}               retries: ${retries}
 		return true
 	}
 
+	private static File[] listUploadReportFiles(File tmpDir) {
+		if (tmpDir == null || !tmpDir.exists() || !tmpDir.isDirectory()) return new File[0]
+		File[] reports = tmpDir.listFiles({ File f -> f.isFile() && f.name.startsWith("upload-report-") && f.name.endsWith(".tsv") } as FileFilter)
+		return reports != null ? reports : new File[0]
+	}
+
 	/**
-	 * Finds the latest upload-report-*.tsv in cliDir/tmp and verifies all rows have succeeded=true.
+	 * Resolves the upload-report written by the CLI run that just finished.
+	 * Prefers the path from stdout, then the newest report whose lastModified is after lastCliRunStartedAtMs.
+	 * Does not fall back to leftover reports from earlier tests in the same suite.
+	 */
+	private static File findUploadReportForThisRun(File cliDir) {
+		if (lastUploadReportFromThisRun != null && lastUploadReportFromThisRun.isFile()) {
+			return lastUploadReportFromThisRun
+		}
+		File tmpDir = new File(cliDir, "tmp")
+		long started = lastCliRunStartedAtMs
+		List<File> reports = listUploadReportFiles(tmpDir).toList()
+		if (started > 0L) {
+			reports = reports.findAll { it.lastModified() >= started - CLI_RUN_FILE_SKEW_MS }
+		}
+		if (reports.isEmpty()) return null
+		return reports.sort { -it.lastModified() }.get(0)
+	}
+
+	private static File parseUploadReportPathFromOutput(File cliDir, String output) {
+		if (cliDir == null || output == null || output.isEmpty()) return null
+		java.util.regex.Matcher m = (output =~ /upload-report-[0-9T._-]+\.tsv/)
+		if (!m.find()) return null
+		File parsed = new File(new File(cliDir, "tmp"), m.group(0))
+		return parsed.isFile() ? parsed : null
+	}
+
+	/**
+	 * Finds the latest upload-report-*.tsv from this CLI run and verifies all rows have succeeded=true.
 	 * If output contains "Files processed: N", also verifies the report has N data rows.
 	 */
 	private static void verifyCliUploadReport(File cliDir, String output) {
@@ -460,12 +524,11 @@ ${manifestBlock}               retries: ${retries}
 			KeywordUtil.logInfo("CliUploader: tmp folder not found; skipping upload report verification.")
 			return
 		}
-		File[] reports = tmpDir.listFiles({ File f -> f.isFile() && f.name.startsWith("upload-report-") && f.name.endsWith(".tsv") } as FileFilter)
-		if (reports == null || reports.length == 0) {
-			KeywordUtil.markFailed("CliUploader: No upload-report-*.tsv found in " + tmpDir.getAbsolutePath())
+		File latest = findUploadReportForThisRun(cliDir)
+		if (latest == null) {
+			KeywordUtil.markFailed("CliUploader: No upload-report-*.tsv from this CLI run in " + tmpDir.getAbsolutePath())
 			return
 		}
-		File latest = reports.toList().sort { -it.lastModified() }.get(0)
 		List<String> lines = Files.readAllLines(latest.toPath(), StandardCharsets.UTF_8)
 		if (lines.size() < 2) {
 			KeywordUtil.markFailed("CliUploader: Upload report has no data rows: " + latest.getAbsolutePath())
@@ -613,7 +676,7 @@ ${manifestBlock}               retries: ${retries}
 	/**
 	 * Finds the CLI log file that best matches the given upload-report (same run).
 	 * Prefers a .log file whose lastModified is within REPORT_LOG_MAX_AGE_MS of the report's lastModified;
-	 * among those, picks the one closest in time to the report. Falls back to latest .log if none in window.
+	 * among those, picks the one closest in time to the report. Falls back to the newest log from this CLI run if none in window.
 	 * Logs are stored under Tools/crdc-datahub-cli-uploader-src/tmp. Works on Jenkins when multiple tests run in sequence.
 	 */
 	private static File findCliLogFileForReport(File cliDir, File reportFile) {
@@ -626,8 +689,11 @@ ${manifestBlock}               retries: ${retries}
 				} as FileFilter)
 			if (files != null) candidates.addAll(files.toList())
 		}
+		if (lastCliRunStartedAtMs > 0L) {
+			candidates = candidates.findAll { it.lastModified() >= lastCliRunStartedAtMs - CLI_RUN_FILE_SKEW_MS }
+		}
 		if (candidates.isEmpty()) {
-			KeywordUtil.logInfo("CliUploader.verifyCliErrorMessages: No .log file found in " + cliDir.getAbsolutePath() + " or " + tmpDir.getAbsolutePath())
+			KeywordUtil.logInfo("CliUploader.verifyCliErrorMessages: No .log file from this CLI run in " + cliDir.getAbsolutePath() + " or " + tmpDir.getAbsolutePath())
 			return null
 		}
 		long reportTime = reportFile != null && reportFile.exists() ? reportFile.lastModified() : 0L
@@ -698,8 +764,9 @@ ${manifestBlock}               retries: ${retries}
 	}
 
 	/**
-	 * Verify CLI error messages: reads the latest upload-report-*.tsv from CLI tmp folder,
-	 * reads expected TSV(s) from InputFiles/CRDC/MetadataData/<testCaseName>/expected/,
+	 * Verify CLI error messages: reads the upload-report-*.tsv from this CLI run (not leftover
+	 * reports in tmp from earlier tests), reads expected TSV(s) from
+	 * InputFiles/CRDC/MetadataData/<testCaseName>/expected/,
 	 * compares actual vs expected errors (by file_name), and generates a report.
 	 * Fails the test if any error message does not match; otherwise passes and writes the report.
 	 *
@@ -719,12 +786,12 @@ ${manifestBlock}               retries: ${retries}
 			KeywordUtil.markFailed("CliUploader.verifyCliErrorMessages: tmp folder not found at " + tmpDir.getAbsolutePath())
 			return
 		}
-		File[] reports = tmpDir.listFiles({ File f -> f.isFile() && f.name.startsWith("upload-report-") && f.name.endsWith(".tsv") } as FileFilter)
-		if (reports == null || reports.length == 0) {
-			KeywordUtil.markFailed("CliUploader.verifyCliErrorMessages: No upload-report-*.tsv found in " + tmpDir.getAbsolutePath())
+		File latestReport = findUploadReportForThisRun(cliDir)
+		if (latestReport == null) {
+			KeywordUtil.markFailed("CliUploader.verifyCliErrorMessages: No upload-report-*.tsv from this CLI run in " + tmpDir.getAbsolutePath() + ". Not using leftover reports from earlier tests.")
 			return
 		}
-		File latestReport = reports.toList().sort { -it.lastModified() }.get(0)
+		KeywordUtil.logInfo("CliUploader.verifyCliErrorMessages: using upload report from this run: " + latestReport.getAbsolutePath())
 		List<String> reportLines = Files.readAllLines(latestReport.toPath(), StandardCharsets.UTF_8)
 		if (reportLines.size() < 2) {
 			KeywordUtil.markFailed("CliUploader.verifyCliErrorMessages: Upload report has no data rows: " + latestReport.getAbsolutePath())
@@ -1133,11 +1200,17 @@ ${manifestBlock}               retries: ${retries}
 				archiveManifestPath, idField, retries, overwrite, dryrun, apiUrl, token)
 		File configFile = writeConfigFile(yaml)
 		try {
+			lastCliRunStartedAtMs = System.currentTimeMillis()
+			lastUploadReportFromThisRun = null
 			List<Object> result = runUploaderProcess(configFile, cliDir, DEFAULT_TIMEOUT_MINUTES)
 			int exitCode = ((Number) result.get(0)).intValue()
 			String output = (String) result.get(1)
+			lastUploadReportFromThisRun = parseUploadReportPathFromOutput(cliDir, output)
 			if (expectValidationErrors) {
 				KeywordUtil.logInfo("CliUploader: expectValidationErrors=true; not failing on exit code or output. Call verifyCliErrorMessages to assert expected errors.")
+				if (output != null && !output.isEmpty()) {
+					KeywordUtil.logInfo("CliUploader: CLI output for this run:\n" + output)
+				}
 				WebUI.refresh()
 				return
 			}

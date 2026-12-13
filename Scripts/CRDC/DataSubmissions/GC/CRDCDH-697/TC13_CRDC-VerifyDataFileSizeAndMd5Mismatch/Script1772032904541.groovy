@@ -50,7 +50,7 @@ CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab'
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'both','GC','autoQA - AutomationQA_Study')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
 
-CustomKeywords.'utilities.CliUploader.uploadFilesViaCli'('TC13', 'datafile')
+CustomKeywords.'utilities.CliUploader.uploadFilesViaCli'('TC13', 'datafile', [ expectValidationErrors: true ])
 
 CustomKeywords.'utilities.CliUploader.verifyCliErrorMessages'('TC13')
 
