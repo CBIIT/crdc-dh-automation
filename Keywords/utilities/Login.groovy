@@ -408,27 +408,19 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 
 	/**
 	 * Logs in to CRDC via Login.gov 2FA / OTP using a dynamic TOTP secret.
+	 * If Login.gov reports another browser or already-logged-in, close the browser
+	 * and start a new Chrome session instead of typing on that page.
 	 * @param pbacUser One of: Admin, Fedlead, Dcp, Submitter, User
 	 */
 	@Keyword
 	void loginToCrdcOtp(String pbacUser) {
-		clickTab('CRDC/NavBar/WarningBanner_Continue-Btn')
-
-		clickTab('CRDC/Login/LoginPageLogin-Btn')
-		clickTab('CRDC/Login/Login.gov-Btn')
-
 		String userEmail = GlobalVariable."${pbacUser}Email"
 		String userPassword = GlobalVariable."${pbacUser}Password"
 		String userSecret = GlobalVariable."${pbacUser}Secret"
 
-		WebUI.setText(findTestObject('CRDC/Login/Login.gov_UserEmail-TxtBx'), userEmail)
-		WebUI.setText(findTestObject('CRDC/Login/Login.gov_UserPass-TxtBx'), userPassword)
-		clickTab('CRDC/Login/Login.gov_SignIn-Btn') 
-
 		String pythonPath = Utils.getPythonExecutablePath();
 		String scriptPath = "${System.getProperty('user.dir')}/PythonFiles/CRDC/GenerateOtp.py"
 
-		// Generate OTP
 		Closure<String> generateTotp = { String secretArg ->
 			ProcessBuilder pb = new ProcessBuilder(pythonPath, scriptPath, secretArg)
 			pb.redirectErrorStream(true)
@@ -437,51 +429,84 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 			return proc.inputStream.text.trim()
 		}
 
+		final int SESSION_MAX_ATTEMPTS = 3
 		final int OTP_MAX_ATTEMPTS = 6
-		int otpAttempts = 0
 		boolean loggedIn = false
 
-		while (otpAttempts < OTP_MAX_ATTEMPTS && !loggedIn) {
-			String totpCode = generateTotp(userSecret)
-			println("Attempt ${otpAttempts + 1} - TOTP Code: ${totpCode}")
-
-			//handle the Rules of Use page that rarely comes up when rules are updated, and will block login unless Accepted by account
-			WebUI.delay(2)
-			String textOfPage = WebUI.getText(findTestObject('CRDC/AILocators/Login/LoginPageContent'))
-			println("Text of page: " + textOfPage)
-			if (textOfPage.contains("Rules of Use")){
-				clickTab('CRDC/AILocators/Login/RulesOfUseAccept-Chkbx')
-				clickTab('CRDC/AILocators/Login/RulesOfUseSubmit-Btn')
-			}
-			
-			WebUI.setText(findTestObject('CRDC/Login/Login.gov_OneTimeCode-TxtBx'), totpCode)
-			clickTab('CRDC/Login/Login.gov_OneTimeCode_Submit-Btn')
-			
-			//handle the "NIH is requesting new information" page that rarely comes up when rules are updated, and will block login unless Accepted by account
-			if (WebUIUtils.fastElementPresent('CRDC/AILocators/Login/NihRequestingInfoAgreeSubmit-Btn', 3)) {
-				println("NIH is requesting new information page is displayed - clicking on Agree and continue button")
-				clickTab('CRDC/AILocators/Login/NihRequestingInfoAgreeSubmit-Btn')
+		for (int session = 0; session < SESSION_MAX_ATTEMPTS && !loggedIn; session++) {
+			if (session > 0) {
+				KeywordUtil.logInfo("Login.gov session conflict. Closing browser and starting a new session (attempt ${session + 1} of ${SESSION_MAX_ATTEMPTS}).")
+				WebUI.delay(10)
+				WebUI.closeBrowser()
+				navigateToCrdc()
+				WebUI.setViewPortSize(1920, 1080)
 			}
 
-			// Wait for Grant button
-			TestObject consentBtn = findTestObject('CRDC/Login/Login.gov_ConsentGrant-Btn')
-			println("Waiting for 'Grant' button...")
+			clickTab('CRDC/NavBar/WarningBanner_Continue-Btn')
+			clickTab('CRDC/Login/LoginPageLogin-Btn')
+			clickTab('CRDC/Login/Login.gov-Btn')
+			enterLoginGovCredentials(userEmail, userPassword)
 
-			if (WebUI.waitForElementVisible(consentBtn, 5, FailureHandling.OPTIONAL)) {
-				println("OTP accepted. Proceeding to consent...")
-				clickTab('CRDC/Login/Login.gov_ConsentGrant-Btn')
-				loggedIn = true
-			} else {
-				println("Grant button not found — likely OTP failed. Retrying in 30s...")
-				WebUI.delay(30)
-				otpAttempts++
+			int otpAttempts = 0
+			boolean restartSession = false
+			while (otpAttempts < OTP_MAX_ATTEMPTS && !loggedIn && !restartSession) {
+				WebUI.delay(2)
+				String textOfPage = readLoginGovPageText()
+				println("Text of page: " + textOfPage)
+				if (textOfPage.contains("Rules of Use")){
+					clickTab('CRDC/AILocators/Login/RulesOfUseAccept-Chkbx')
+					clickTab('CRDC/AILocators/Login/RulesOfUseSubmit-Btn')
+					textOfPage = readLoginGovPageText()
+				}
+
+				if (loginGovNeedsFreshBrowser(textOfPage, otpAttempts)) {
+					KeywordUtil.logInfo("Login.gov needs a fresh browser (another session or already logged in).")
+					restartSession = true
+					break
+				}
+
+				if (!loginGovIsOtpPage(textOfPage) || !WebUIUtils.fastElementPresent('CRDC/Login/Login.gov_OneTimeCode-TxtBx', 5)) {
+					KeywordUtil.logInfo("OTP field not present. Waiting 30s before retry.")
+					WebUI.delay(30)
+					otpAttempts++
+					continue
+				}
+
+				String totpCode = generateTotp(userSecret)
+				println("Attempt ${otpAttempts + 1} - TOTP Code: ${totpCode}")
+				WebUI.setText(findTestObject('CRDC/Login/Login.gov_OneTimeCode-TxtBx'), totpCode)
+				clickTab('CRDC/Login/Login.gov_OneTimeCode_Submit-Btn')
+
+				if (WebUIUtils.fastElementPresent('CRDC/AILocators/Login/NihRequestingInfoAgreeSubmit-Btn', 3)) {
+					println("NIH is requesting new information page is displayed - clicking on Agree and continue button")
+					clickTab('CRDC/AILocators/Login/NihRequestingInfoAgreeSubmit-Btn')
+				}
+
+				TestObject consentBtn = findTestObject('CRDC/Login/Login.gov_ConsentGrant-Btn')
+				println("Waiting for 'Grant' button...")
+
+				if (WebUI.waitForElementVisible(consentBtn, 5, FailureHandling.OPTIONAL)) {
+					println("OTP accepted. Proceeding to consent...")
+					clickTab('CRDC/Login/Login.gov_ConsentGrant-Btn')
+					loggedIn = true
+				} else {
+					textOfPage = readLoginGovPageText()
+					println("Text of page after OTP submit: " + textOfPage)
+					if (loginGovNeedsFreshBrowser(textOfPage, otpAttempts + 1)) {
+						KeywordUtil.logInfo("Login.gov needs a fresh browser after OTP submit.")
+						restartSession = true
+						break
+					}
+					println("Grant button not found — likely OTP failed. Retrying in 30s...")
+					WebUI.delay(30)
+					otpAttempts++
+				}
 			}
 		}
 
 		if (!loggedIn) {
-			KeywordUtil.markFailed("OTP failed after ${OTP_MAX_ATTEMPTS} attempts.")
+			KeywordUtil.markFailed("OTP failed after ${SESSION_MAX_ATTEMPTS} browser sessions.")
 		} else {
-			// Capture logged-in user name for verifyDataSubmissionHeaders (submitter)
 			WebUI.delay(2)
 			try {
 				WebUI.waitForElementPresent(findTestObject('CRDC/Login/UserProfile-Dd'), 15)
@@ -490,6 +515,44 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 				KeywordUtil.logInfo("Could not capture submitter name for header verification: " + e.getMessage())
 			}
 		}
+	}
+
+	private void enterLoginGovCredentials(String userEmail, String userPassword) {
+		WebUI.setText(findTestObject('CRDC/Login/Login.gov_UserEmail-TxtBx'), userEmail)
+		WebUI.setText(findTestObject('CRDC/Login/Login.gov_UserPass-TxtBx'), userPassword)
+		clickTab('CRDC/Login/Login.gov_SignIn-Btn')
+	}
+
+	private String readLoginGovPageText() {
+		try {
+			return WebUI.getText(findTestObject('CRDC/AILocators/Login/LoginPageContent')) ?: ''
+		} catch (Exception e) {
+			KeywordUtil.logInfo("Could not read Login.gov page text: " + e.getMessage())
+			return ''
+		}
+	}
+
+	private boolean loginGovIsOtpPage(String textOfPage) {
+		return textOfPage.contains('One-time code') || textOfPage.contains('authentication app')
+	}
+
+	private boolean loginGovIsSignInPage(String textOfPage) {
+		if (loginGovIsOtpPage(textOfPage)) {
+			return false
+		}
+		return textOfPage.contains('used in another browser') ||
+			(textOfPage.contains('Email address') && textOfPage.contains('Password'))
+	}
+
+	private boolean loginGovNeedsFreshBrowser(String textOfPage, int otpAttempts) {
+		String lower = (textOfPage ?: '').toLowerCase()
+		if (lower.contains('used in another browser')) {
+			return true
+		}
+		if (lower.contains('already logged in')) {
+			return true
+		}
+		return otpAttempts > 0 && loginGovIsSignInPage(textOfPage)
 	}
 
 	/**
