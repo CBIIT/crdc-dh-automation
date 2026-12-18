@@ -21,7 +21,7 @@ Work top to bottom. Check each box in Hub UI (or Admin APIs) for the target env 
 7. Email / Gmail / Login.gov (accounts exist; secrets in profile)
 8. Env-specific IDs that must be updated in code after a wipe
 
-Then run `Test Cases/CRDC/SuiteSetup/EnableAllPermissions` once, then smoke.
+Then run `Test Cases/CRDC/SuiteSetup/EnableAllPermissions` once, then **`Test Suites/CRDC_SeedCheck`** (profile for that env, e.g. `CRDC_Dev`) to confirm fixtures. Smoke after SeedCheck is green.
 
 ---
 
@@ -50,6 +50,9 @@ Hub programs (not the program *node* inside uploaded TSVs).
 | **auto_program** | Exact dropdown value in `ManageStudies.addNewStudy()`. | TC13 Create New Study |
 | **auto_program-api** | Abbreviation **`AUTOPROGRAMAPI`**. Hub program for the CDS API fixture study. Matches `InputFiles/CRDC/API/program-stage.tsv`. | CRDC_API (CRDCDH-1526 / 1551) |
 | **NCI National Clinical Trials Network** | Short name / abbreviation **NCTN**. Needed on the **CTDC 3839 SR** (and as a Hub program if the SR program field is a Hub dropdown). | CRDCDH-3839 TC03 |
+| **auto_program-cv** | Optional Hub grouping for study `autoQA - AutomationQA_CV`. Same string is the **GC metadata** program name in TC25/TC26 TSVs. Tests never select this in Manage Programs. | GC CRDCDH-1051 TC25/TC26 leftovers |
+| **auto_program-cv-icdc** | Optional Hub grouping for `autoQA - AutomationQA_CV_ICDC`. Also the **ICDC metadata** `program_name` in `InputFiles/CRDC/MetadataData/TC39/ICDC_program.tsv` (`AUTOPROGRAMCVICDC`). Tests do not click this Hub program. | ICDC CRDCDH-1051 TC39 |
+| **auto_program-cv-ctdc** | Optional Hub grouping for `autoQA - AutomationQA_CV_CTDC`. **Not** in CTDC upload data (TC38 uses MATCH / NCTN in the TSV). Create DS only needs the **study**. | CTDC CRDCDH-1051 TC38 |
 | **auto_program-cv-CRDCDH-3138** | Optional grouping; TC27 comments refer to this program. The **study** picker is `autoQA - AutomationQA_CV-CRDCDH-3138`. | Cross-validation leftovers |
 
 Data Concierge on programs should be the DCP user display name: **`pbac.dcp-automation Please Do Not Edit`**.
@@ -251,6 +254,7 @@ These are **not** recreated in Hub UI; they break until updated:
 
 | Suite | Extra seed beyond §1–4 |
 |---|---|
+| **CRDC_SeedCheck** | **Run after §9 on the target env** (Katalon: `Test Suites/CRDC_SeedCheck`, profile `CRDC_Dev` / `CRDC_QA` / …). EnableAllPermissions is first. Canaries only: list filters (TC08/09/10/12/04), 3913 export, PBAC Submitter matrix, AllFields institutions, headers, ICDC/CTDC on default autoQA, Explorer TC201/TC202, 3140 all three, 3839 GC/ICDC/CTDC, API 1526+1551, ATS TC17, CV TC25/38/39. Not Regression and not a reseed. Map fails to §10. Omits EmailNotifications, TC13 (creates studies), and 3138 TC27 (needs a clean CV study). |
 | **CRDC_Regression** | Serial mega suite. **EnableAllPermissions is first and last** (restore after PBAC TC11–TC15). Union of SR (incl. 3948/3798/2226), API, Auxiliary (not Vision), GC DV/DFU/DSFlow, ICDC, CTDC, and PBAC (TC01–TC17 plus 502/2175). Needs every focused-suite seed except EmailNotifications. Do not run in parallel with other Hub jobs on the same env. |
 | **CRDC_Smoke** | **Run EnableAllPermissions before Smoke** (it is not the first case in the suite XML). TC10/TC08/TC09/TC12 need existing list rows (§5.2). GC studies. CLI temp credentials healthy. |
 | **CRDC_DataValidation** | All GC validation studies including **3140 dbGaP** and **3839 approved SR**. 2554 uses default autoQA. |
@@ -273,7 +277,7 @@ Playwright (`crdc-dh-automation-pw`) reuses the same Hub fixtures: `autoQA - Aut
 After migration:
 
 - [ ] Institutions: 21MEDTECH LLC, 2WITECH SOLUTIONS LLC, 3-C INSTITUTE FOR SOCIAL DEVELOPMENT, **AutoTest-Institution**
-- [ ] Programs: **AutoTest-Program** (filters + 3839 name), **auto_program** (TC13), **auto_program-api / AUTOPROGRAMAPI** (API), **NCTN / NCI National Clinical Trials Network** (CTDC 3839)
+- [ ] Programs: **AutoTest-Program** (filters + 3839 name), **auto_program** (TC13), **auto_program-api / AUTOPROGRAMAPI** (API), **NCTN / NCI National Clinical Trials Network** (CTDC 3839). Optional CV grouping (if you attach CV studies to them): **auto_program-cv**, **auto_program-cv-icdc**, **auto_program-cv-ctdc**, **auto_program-cv-CRDCDH-3138** — not required if those studies use AutoTest-Program.
 - [ ] Recreate Hub users for Master, Admin, Fedlead, Dcp, Submitter, User, AlternateSubmitter; search tokens `pbac.{Role}-automation`; DCP/Submitter display names include **` Please Do Not Edit`**
 - [ ] DCP has Data Commons GC (plus ICDC/CTDC if those suites run); Data Concierge on AutoTest-Program = DCP display name
 - [ ] Submitter profile PI institution empty **or** exactly **21MEDTECH LLC** (AllFields row 2)
@@ -287,6 +291,7 @@ After migration:
 - [ ] Confirm no Submitted/Released leftover on CV studies
 - [ ] If running **CRDC_API:** Manage Studies CDS study `autoQA - AutomationQA_API_Tests` (program auto_program-api, dbGaP `phs0098688`); set profile **`ApiStudyId`** to the new UUID; mint SubmitterApiToken; grant Submitter access
 - [ ] Spot-check Create DS picker: every label in §3.1 appears for Submitter
+- [ ] Run **CRDC_SeedCheck** on that env’s profile; fix §10 items until it is green, then Smoke / Regression
 
 ---
 
