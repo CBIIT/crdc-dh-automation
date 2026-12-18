@@ -50,6 +50,9 @@ Hub programs (not the program *node* inside uploaded TSVs).
 | **auto_program** | Exact dropdown value in `ManageStudies.addNewStudy()`. | TC13 Create New Study |
 | **auto_program-api** | Abbreviation **`AUTOPROGRAMAPI`**. Hub program for the CDS API fixture study. Matches `InputFiles/CRDC/API/program-stage.tsv`. | CRDC_API (CRDCDH-1526 / 1551) |
 | **NCI National Clinical Trials Network** | Short name / abbreviation **NCTN**. Needed on the **CTDC 3839 SR** (and as a Hub program if the SR program field is a Hub dropdown). | CRDCDH-3839 TC03 |
+| **auto_program-cv** | Optional Hub grouping for study `autoQA - AutomationQA_CV`. Same string is the **GC metadata** program name in TC25/TC26 TSVs. Tests never select this in Manage Programs. | GC CRDCDH-1051 TC25/TC26 leftovers |
+| **auto_program-cv-icdc** | Optional Hub grouping for `autoQA - AutomationQA_CV_ICDC`. Also the **ICDC metadata** `program_name` in `InputFiles/CRDC/MetadataData/TC39/ICDC_program.tsv` (`AUTOPROGRAMCVICDC`). Tests do not click this Hub program. | ICDC CRDCDH-1051 TC39 |
+| **auto_program-cv-ctdc** | Optional Hub grouping for `autoQA - AutomationQA_CV_CTDC`. **Not** in CTDC upload data (TC38 uses MATCH / NCTN in the TSV). Create DS only needs the **study**. | CTDC CRDCDH-1051 TC38 |
 | **auto_program-cv-CRDCDH-3138** | Optional grouping; TC27 comments refer to this program. The **study** picker is `autoQA - AutomationQA_CV-CRDCDH-3138`. | Cross-validation leftovers |
 
 Data Concierge on programs should be the DCP user display name: **`pbac.dcp-automation Please Do Not Edit`**.
@@ -274,7 +277,7 @@ Playwright (`crdc-dh-automation-pw`) reuses the same Hub fixtures: `autoQA - Aut
 After migration:
 
 - [ ] Institutions: 21MEDTECH LLC, 2WITECH SOLUTIONS LLC, 3-C INSTITUTE FOR SOCIAL DEVELOPMENT, **AutoTest-Institution**
-- [ ] Programs: **AutoTest-Program** (filters + 3839 name), **auto_program** (TC13), **auto_program-api / AUTOPROGRAMAPI** (API), **NCTN / NCI National Clinical Trials Network** (CTDC 3839)
+- [ ] Programs: **AutoTest-Program** (filters + 3839 name), **auto_program** (TC13), **auto_program-api / AUTOPROGRAMAPI** (API), **NCTN / NCI National Clinical Trials Network** (CTDC 3839). Optional CV grouping (if you attach CV studies to them): **auto_program-cv**, **auto_program-cv-icdc**, **auto_program-cv-ctdc**, **auto_program-cv-CRDCDH-3138** — not required if those studies use AutoTest-Program.
 - [ ] Recreate Hub users for Master, Admin, Fedlead, Dcp, Submitter, User, AlternateSubmitter; search tokens `pbac.{Role}-automation`; DCP/Submitter display names include **` Please Do Not Edit`**
 - [ ] DCP has Data Commons GC (plus ICDC/CTDC if those suites run); Data Concierge on AutoTest-Program = DCP display name
 - [ ] Submitter profile PI institution empty **or** exactly **21MEDTECH LLC** (AllFields row 2)
