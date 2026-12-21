@@ -1,6 +1,8 @@
 /*
- * CRDCDH-3948 TC03 — Submission Request status: In Revision (after Fed Lead Inquire)
- * Submitter submit → Fed Lead inquire → Submitter reopens form; Save rules; save keeps IN REVISION.
+ * CRDCDH-3948 TC03 — Submission Request status: In Revision (after Fed Lead return-to-user).
+ * Submitter submit → Fed Lead Return request to user (CRDCDH-4007 confirm-only modal) →
+ * Submitter reopens form; Save rules; save keeps IN REVISION.
+ * May fail on Hub envs without FE CRDCDH-4010 (old inquire comment dialog).
  */
 import static com.kms.katalon.core.testobject.ObjectRepository.findTestObject
 
@@ -20,7 +22,7 @@ String studyName = SubmissionRequest.lastEnteredStudyTitle
 CustomKeywords.'utilities.WebUIUtils.waitUntilEnabledOrStop'(findTestObject('CRDC/SubmissionRequest/Submit-Btn'), 30, 'SR Submit')
 CustomKeywords.'utilities.SubmissionRequest.clickSubmitButton'()
 
-// Step 1: Fed Lead inquires on that study — SR moves to In Revision (legacy envs may show Inquired).
+// Step 1: Fed Lead returns request to user — SR moves to In Revision (CRDCDH-4007 modal).
 CustomKeywords.'utilities.Login.switchUser'('Fedlead')
 CustomKeywords.'utilities.SubmissionRequest.inquireSubmissionRequest'(studyName)
 
