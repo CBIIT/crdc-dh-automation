@@ -2057,7 +2057,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/Form/ImportForm/ImportForm-Btn')
 		WebUI.waitForElementPresent(findTestObject('CRDC/AILocators/SubmissionRequests/Form/ImportDialog/Upload-Input'), 15)
-		WebUI.uploadFile(findTestObject('CRDC/AILocators/SubmissionRequests/Form/ImportDialog/Upload-Input'), filePath)
+		WebUIUtils.attachFilesToInput('CRDC/AILocators/SubmissionRequests/Form/ImportDialog/Upload-Input', filePath)
 		WebUI.delay(2)
 		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/Form/ImportDialog/Confirm-Btn')
 	}
