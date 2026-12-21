@@ -3445,6 +3445,48 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
+	 * Open Update Data Submission (DCP/Admin review pencil), set Data Model Version, and Save.
+	 * Hub prefixes the menu label with v when the stored version has no v. Wait until the
+	 * Upload Metadata line contains the version (ingest uses that pin).
+	 *
+	 * @param version Model version to select, for example 4.10.0
+	 */
+	@Keyword
+	static void changeDataModelVersion(String version) {
+		if (version == null || version.trim().isEmpty()) {
+			KeywordUtil.markFailedAndStop("changeDataModelVersion: version is required.")
+			return
+		}
+		String trimmed = version.trim()
+		String optionLabel = trimmed.toLowerCase().startsWith("v") ? trimmed : ("v" + trimmed)
+		KeywordUtil.logInfo("changeDataModelVersion: pinning Data Model Version to " + optionLabel)
+		WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/UpdateDialog/Update-Btn')
+		WebUI.waitForElementVisible(findTestObject('CRDC/AILocators/DataSubmissions/UpdateDialog/Dialog'), 20)
+		// MUI Select opens on mousedown. clickTab only fires a JavaScript click, so the list never opens.
+		TestObject versionDd = findTestObject('CRDC/AILocators/DataSubmissions/UpdateDialog/Version-Ddn')
+		WebUI.waitForElementClickable(versionDd, 20)
+		WebDriver driver = DriverFactory.getWebDriver()
+		WebElement versionEl = WebUI.findWebElement(versionDd, 10)
+		new Actions(driver).moveToElement(versionEl).click().perform()
+		new DataSubmissions().clickVisibleListboxOption(driver, optionLabel, 20)
+		WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/UpdateDialog/Save-Btn')
+		WebUI.waitForElementNotPresent(findTestObject('CRDC/AILocators/DataSubmissions/UpdateDialog/Dialog'), 20)
+		TestObject modelLbl = findTestObject('CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/ModelVersion-Lbl')
+		WebUI.waitForElementVisible(modelLbl, 20)
+		long deadlineMs = System.currentTimeMillis() + 30000L
+		String lastActual = ""
+		while (System.currentTimeMillis() < deadlineMs) {
+			lastActual = (WebUI.getText(modelLbl) ?: "").replaceAll(/\s+/, " ").trim()
+			if (lastActual.contains(trimmed)) {
+				KeywordUtil.logInfo("changeDataModelVersion: Upload Metadata line is '" + lastActual + "'")
+				return
+			}
+			WebUI.delay(1)
+		}
+		KeywordUtil.markFailedAndStop("changeDataModelVersion: Upload Metadata line did not contain '" + trimmed + "'; last text '" + lastActual + "'")
+	}
+
+	/**
 	 * On the data submission summary, opens the update-submitter dialog, selects the second
 	 * submitter option, and saves.
 	 */
