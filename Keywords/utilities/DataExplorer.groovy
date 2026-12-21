@@ -39,7 +39,9 @@ class DataExplorer {
 	private static final String NODE_TYPE_DROPDOWN_OR = "CRDC/AILocators/DataExplorer/StudyView/NodeType-Ddn"
 	private static final String STUDY_VIEW_CONTAINER_OR = "CRDC/AILocators/DataExplorer/StudyView/Container"
 	private static final String COLUMN_VISIBILITY_BTN_OR = "CRDC/AILocators/DataExplorer/StudyView/ColumnVisibility-Btn"
+	private static final String COLUMN_VISIBILITY_POPPER_OR = "CRDC/AILocators/GenericTable/ColumnVisibility/Popper-Container"
 	private static final String SHOW_ALL_CHKBX_OR = "CRDC/AILocators/DataExplorer/StudyView/ShowAll-Chkbx"
+	private static final String GENERIC_TABLE_OR = "CRDC/AILocators/GenericTable/Table"
 	private static final int DEFAULT_TIMEOUT = 20
 	private static final String METADATA_BASE = "InputFiles/CRDC/MetadataData"
 
@@ -68,18 +70,9 @@ class DataExplorer {
 			String node = nodeType?.trim()
 			if (node == null || node.isEmpty()) continue
 
-			// 1. Select node type in dropdown
+			// 1. Select node type, wait for properties/table to settle, then Show All
 			selectNodeType(driver, node)
-
-			// 1b. Open column visibility and select Show All so all columns are visible
-			WebUI.waitForElementClickable(findTestObject(COLUMN_VISIBILITY_BTN_OR), DEFAULT_TIMEOUT)
-			WebUI.click(findTestObject(COLUMN_VISIBILITY_BTN_OR))
-			WebUI.delay(1)
-			WebUI.waitForElementClickable(findTestObject(SHOW_ALL_CHKBX_OR), DEFAULT_TIMEOUT)
-			WebUI.check(findTestObject(SHOW_ALL_CHKBX_OR))
-			WebUI.delay(1)
-			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
-			Utils.waitForElementToDisappear('CRDC/AILocators/GenericTable/LoadingRow', 15)
+			showAllColumns(driver)
 
 			// 2. Wait for table and verify structure
 			boolean containerVisible = WebUI.waitForElementVisible(findTestObject(STUDY_VIEW_CONTAINER_OR), DEFAULT_TIMEOUT)
@@ -161,6 +154,8 @@ class DataExplorer {
 
 	/**
 	 * Clicks the Node Type dropdown and selects the option with the given text.
+	 * Then waits for spinner, loading row, and stable headers so Column visibility is not
+	 * opened while retrievePropsForNodeType is still resetting columns.
 	 */
 	private static void selectNodeType(WebDriver driver, String node) {
 		WebUI.waitForElementClickable(findTestObject(NODE_TYPE_DROPDOWN_OR), DEFAULT_TIMEOUT)
@@ -169,7 +164,58 @@ class DataExplorer {
 		String safeNode = node.replace("'", "''")
 		WebElement option = driver.findElement(By.xpath("//li[normalize-space(text())='" + safeNode + "']"))
 		option.click()
-		WebUI.delay(1)
+		waitForNodeTableSettled(driver)
+	}
+
+	/**
+	 * Waits until the study-view table has finished the node-type load: loading spinner gone,
+	 * generic-table loading row gone, and at least one header present with a stable header list.
+	 */
+	private static void waitForNodeTableSettled(WebDriver driver) {
+		Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+		Utils.waitForElementToDisappear('CRDC/AILocators/GenericTable/LoadingRow', 15)
+		WebUI.waitForElementPresent(findTestObject(GENERIC_TABLE_OR), DEFAULT_TIMEOUT)
+		List<String> lastHeaders = null
+		int stableSamples = 0
+		long deadline = System.currentTimeMillis() + (DEFAULT_TIMEOUT * 1000L)
+		while (System.currentTimeMillis() < deadline && stableSamples < 2) {
+			List<String> headers = getTableHeaderNames(driver)
+			if (headers != null && !headers.isEmpty() && headers.equals(lastHeaders)) {
+				stableSamples++
+			} else {
+				stableSamples = 0
+				lastHeaders = headers
+			}
+			if (stableSamples < 2) {
+				WebUI.delay(1)
+			}
+		}
+		if (stableSamples < 2) {
+			KeywordUtil.markFailed("Data Explorer: table headers did not settle after node type change")
+		}
+	}
+
+	/**
+	 * Opens Column visibility and checks Show All. Retries the Columns click if the popper
+	 * closed (ClickAwayListener) during a table remount. Show All stays required so all TSV columns are visible.
+	 */
+	private static void showAllColumns(WebDriver driver) {
+		boolean opened = false
+		for (int attempt = 1; attempt <= 3; attempt++) {
+			WebUI.waitForElementClickable(findTestObject(COLUMN_VISIBILITY_BTN_OR), DEFAULT_TIMEOUT)
+			WebUI.click(findTestObject(COLUMN_VISIBILITY_BTN_OR))
+			if (WebUI.waitForElementPresent(findTestObject(COLUMN_VISIBILITY_POPPER_OR), 5)) {
+				opened = true
+				break
+			}
+			KeywordUtil.logInfo("showAllColumns: column visibility popper not open on attempt " + attempt + "; retrying")
+		}
+		if (!opened) {
+			KeywordUtil.markFailed("Data Explorer: column visibility popper did not open; Show All checkbox not found")
+			return
+		}
+		WebUI.check(findTestObject(SHOW_ALL_CHKBX_OR))
+		waitForNodeTableSettled(driver)
 	}
 
 	/**

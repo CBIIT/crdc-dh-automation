@@ -65,14 +65,16 @@ CustomKeywords.'utilities.Utils.clearProjectDownloadsFolder'()
 CustomKeywords.'utilities.Login.switchUser'('Fedlead')
 WebUI.delay(2)
 
-// Step 7: Fed Lead — Manage Studies export visible, enabled, and enabled tooltip when the list has rows.
+// Step 7: Fed Lead — wait for default-list pagination total, then export visible, enabled, and enabled tooltip.
 CustomKeywords.'utilities.ManageStudies.navigateToManageStudies'()
+int fedListTotal = CustomKeywords.'utilities.WebUIUtils.getTableTotalEntryCount'(15)
+if (fedListTotal <= 0) {
+	KeywordUtil.markFailed('TC01 CRDCDH-3913: expected Fed Lead Manage Studies list to have rows; table total=' + fedListTotal)
+}
 CustomKeywords.'utilities.ManageStudies.verifyManageStudiesExportUiWhenHasData'()
 
 // Step 8: Fed Lead — export without applying filters (page default view only) — verify filename, CSV headers,
 //         and data row count matches pagination total for that view.
-WebUI.delay(2)
-int fedListTotal = CustomKeywords.'utilities.WebUIUtils.getTableTotalEntryCount'(15)
 String fedCsvPath = CustomKeywords.'utilities.ManageStudies.clickManageStudiesExportAndVerifyDownloadedFileName'()
 CustomKeywords.'utilities.ManageStudies.verifyManageStudiesExportCsvHeaders'(fedCsvPath)
 CustomKeywords.'utilities.ManageStudies.verifyManageStudiesExportCsvRowCount'(fedListTotal, fedCsvPath)
