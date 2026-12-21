@@ -2087,9 +2087,10 @@ class DataSubmissions extends TestRunner {
 	/**
 	 * Click Validate and wait until it is enabled again (validation finished).
 	 * uploadFolder already waited up to 180s for the Uploading overlay. If the latest
-	 * Metadata batch is Failed, stop immediately. After a successful ingest Validate
-	 * enables in a few seconds; after click, validation typically finishes in well
-	 * under a minute (smoke runs ~10-12s).
+	 * Metadata batch is Failed, stop immediately so a dead ingest does not sit here.
+	 * After a successful ingest Validate enables in a few seconds. After click, CTDC
+	 * validation can take a few minutes, so wait up to 5 minutes and stop if it never
+	 * re-enables.
 	 */
 	@Keyword
 	static clickValidateButton() {
@@ -2100,8 +2101,8 @@ class DataSubmissions extends TestRunner {
 		}
 		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 30, 'Validate after metadata upload')
 		TestRunner.clickTab('CRDC/DataSubmissions/Validate-Btn')
-		KeywordUtil.logInfo("Waiting for Validation to finish - waiting up to 60 seconds")
-		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 60, 'Validate after validation')
+		KeywordUtil.logInfo("Waiting for Validation to finish - waiting up to 5 minutes")
+		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 300, 'Validate after validation')
 	}
 
 	/**
