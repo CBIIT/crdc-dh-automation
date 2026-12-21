@@ -2043,15 +2043,65 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
-	 * Click on Validate button to validate data uploaded
+	 * Status of the first Metadata row in Upload Activities (newest first). Empty if the table
+	 * is missing or has no Metadata row. Used by clickValidateButton so a Failed ingest does
+	 * not wait for Validate. Negative batch tests never call clickValidateButton.
+	 */
+	private static String latestMetadataBatchStatus() {
+		try {
+			List<WebElement> headerList = Utils.getListWebElements('CRDC/DataSubmissions/Validation/Table-Headers')
+			if (headerList == null || headerList.isEmpty()) {
+				return ""
+			}
+			List<String> headerLabels = headerList.collect { it.getText()?.trim() ?: '' }
+			int typeIdx = findHeaderIndex(headerLabels, UPLOAD_ACTIVITIES_TYPE_CANDIDATES)
+			int statusIdx = findHeaderIndex(headerLabels, UPLOAD_ACTIVITIES_STATUS_CANDIDATES)
+			if (typeIdx < 0 || statusIdx < 0) {
+				return ""
+			}
+			List<WebElement> rows = Utils.getListWebElements('CRDC/AILocators/GenericTable/TableRow')
+			if (rows == null || rows.isEmpty()) {
+				return ""
+			}
+			for (WebElement row : rows) {
+				try {
+					List<WebElement> cells = row.findElements(By.xpath(".//td"))
+					if (cells.size() <= Math.max(typeIdx, statusIdx)) {
+						continue
+					}
+					String rowType = cells.get(typeIdx).getText()?.trim() ?: ""
+					if (!rowType.equalsIgnoreCase("Metadata")) {
+						continue
+					}
+					return cells.get(statusIdx).getText()?.trim() ?: ""
+				} catch (StaleElementReferenceException e) {
+					KeywordUtil.logInfo("latestMetadataBatchStatus: stale row, skipping")
+				}
+			}
+		} catch (Exception e) {
+			KeywordUtil.logInfo("latestMetadataBatchStatus: " + e.getMessage())
+		}
+		return ""
+	}
+
+	/**
+	 * Click Validate and wait until it is enabled again (validation finished).
+	 * uploadFolder already waited up to 180s for the Uploading overlay. If the latest
+	 * Metadata batch is Failed, stop immediately. After a successful ingest Validate
+	 * enables in a few seconds; after click, validation typically finishes in well
+	 * under a minute (smoke runs ~10-12s).
 	 */
 	@Keyword
 	static clickValidateButton() {
-		WebUI.waitForElementClickable(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 30)
+		String batchStatus = latestMetadataBatchStatus()
+		KeywordUtil.logInfo("clickValidateButton: latest Metadata batch status='" + batchStatus + "'")
+		if (batchStatus.equalsIgnoreCase("Failed")) {
+			KeywordUtil.markFailedAndStop("clickValidateButton: latest Metadata batch is Failed; Validate will not run.")
+		}
+		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 30, 'Validate after metadata upload')
 		TestRunner.clickTab('CRDC/DataSubmissions/Validate-Btn')
-		//WebUI.waitForElementClickable(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 30)
-		KeywordUtil.logInfo("Waiting for Validation to finish - waiting up to 5 minutes")
-		WebUI.waitForElementNotHasAttribute(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 'disabled', 300)
+		KeywordUtil.logInfo("Waiting for Validation to finish - waiting up to 60 seconds")
+		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 60, 'Validate after validation')
 	}
 
 	/**
