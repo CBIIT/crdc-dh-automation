@@ -59,6 +59,39 @@ class WebUIUtils {
 	}
 
 	/**
+	 * Set one or more local files on a hidden input type=file (newline-separated paths for multiple).
+	 * Do not use WebUI.uploadFile here: Katalon 11 calls clear() first, which throws on a
+	 * display:none file input after Smart Wait (~10s) then warns and continues.
+	 * Do not use WebUI.sendKeys: Katalon 11 waits for interactable and stalls the same way.
+	 * Chrome accepts files via native sendKeys on the input without either wait.
+	 */
+	@Keyword
+	static void attachFilesToInput(String repoPath, String fileAbsolutePaths) {
+		if (fileAbsolutePaths == null || fileAbsolutePaths.trim().isEmpty()) {
+			KeywordUtil.markFailedAndStop("attachFilesToInput: file path is empty")
+		}
+		String xpath = TestRunner.givexpath(repoPath)
+		WebDriver driver = DriverFactory.getWebDriver()
+		KeywordUtil.logInfo("attachFilesToInput: waiting for file input " + repoPath)
+		WebElement input = null
+		long deadlineMs = System.currentTimeMillis() + 30_000L
+		while (System.currentTimeMillis() < deadlineMs) {
+			List<WebElement> found = driver.findElements(By.xpath(xpath))
+			if (found != null && !found.isEmpty()) {
+				input = found.get(0)
+				break
+			}
+			WebUI.delay(1)
+		}
+		if (input == null) {
+			KeywordUtil.markFailedAndStop("attachFilesToInput: file input not in the DOM: " + repoPath)
+		}
+		KeywordUtil.logInfo("attachFilesToInput: sending path(s) to " + repoPath)
+		input.sendKeys(fileAbsolutePaths)
+		KeywordUtil.logInfo("attachFilesToInput: path(s) set")
+	}
+
+	/**
 	 * Verify tooltip text when it is in the element's aria-label attribute.
 	 * Use for tooltips that expose their text via aria-label (e.g. Data View export tooltip).
 	 * @param to TestObject for the element with aria-label

@@ -802,7 +802,7 @@ class Pbac extends TestRunner {
 	public static void uploadMetadataUI(String relativePath) {
 		String absolutePath = Paths.get(relativePath).toAbsolutePath().toString()
 		WebUI.delay(2)
-		WebUI.uploadFile(findTestObject('CRDC/DataSubmissions/ChooseFiles-Btn'), absolutePath)
+		WebUIUtils.attachFilesToInput('CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/FileInput', absolutePath)
 		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Upload-Btn'), 30, 'Upload')
 		WebUI.click(findTestObject('CRDC/DataSubmissions/Upload-Btn'))
 		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 120, 'Validate after metadata upload')

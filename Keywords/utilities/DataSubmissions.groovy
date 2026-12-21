@@ -1314,13 +1314,19 @@ class DataSubmissions extends TestRunner {
 	 * should not be ported; use getByRole option (or equivalent) instead.
 	 */
 	private void clickVisibleListboxOption(WebDriver driver, String optionText) {
+		clickVisibleListboxOption(driver, optionText, 10)
+	}
+
+	private void clickVisibleListboxOption(WebDriver driver, String optionText, int timeoutSeconds) {
 		String escaped = optionText == null ? "" : optionText.replace("'", "''")
 		String xpath = "//*[@role='listbox']//li[normalize-space()='" + escaped + "']"
-		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(10)).until { WebDriver d ->
+		KeywordUtil.logInfo("Waiting up to " + timeoutSeconds + "s for listbox option '" + optionText + "'")
+		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds)).until { WebDriver d ->
 			List<WebElement> found = d.findElements(By.xpath(xpath))
 			return found.find { it.isDisplayed() && it.isEnabled() }
 		}
 		opt.click()
+		KeywordUtil.logInfo("Clicked listbox option '" + optionText + "'")
 	}
 
 	/**
@@ -1345,6 +1351,34 @@ class DataSubmissions extends TestRunner {
 				} catch (Exception ignored) {
 				}
 				WebUI.delay(0.5)
+			}
+		}
+		throw last
+	}
+
+	/**
+	 * Open the Data View Node Type dropdown and select a node. Data View options come from
+	 * submission stats, which can lag after ingest, and Katalon 11 implicit wait is 0, so
+	 * do not use findElement after delay(1). Wait for a visible listbox option instead.
+	 */
+	private void selectDataViewNodeType(WebDriver driver, String node) {
+		String ddn = 'CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn'
+		KeywordUtil.logInfo("Selecting Data View node type '" + node + "' (waiting for stats)")
+		WebUI.waitForElementClickable(findTestObject(ddn), 30)
+		Exception last = null
+		for (int attempt = 1; attempt <= 3; attempt++) {
+			try {
+				WebUI.click(findTestObject(ddn))
+				clickVisibleListboxOption(driver, node, 20)
+				return
+			} catch (Exception e) {
+				last = e
+				KeywordUtil.logInfo("selectDataViewNodeType: attempt " + attempt + " failed for '" + node + "': " + e.getMessage())
+				try {
+					new Actions(driver).sendKeys(Keys.ESCAPE).perform()
+				} catch (Exception ignored) {
+				}
+				WebUI.delay(1)
 			}
 		}
 		throw last
@@ -1958,9 +1992,11 @@ class DataSubmissions extends TestRunner {
 		}
 		// Upload entire folder in one go (multiple paths separated by newline)
 		String allPaths = absolutePaths.join('\n')
+		KeywordUtil.logInfo("uploadFolder: " + absolutePaths.size() + " file(s) for " + tcName)
 		WebUI.delay(2)
-		WebUI.uploadFile(findTestObject('CRDC/DataSubmissions/ChooseFiles-Btn'), allPaths)
+		WebUIUtils.attachFilesToInput('CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/FileInput', allPaths)
 		WebUI.delay(5)
+		KeywordUtil.logInfo("uploadFolder: clicking Upload")
 		TestRunner.clickTab('CRDC/DataSubmissions/Upload-Btn')
 		WebUI.delay(10)
 		Utils.waitForElementToDisappear('CRDC/DataSubmissions/Validation/Uploading-Text', 180)
@@ -2085,13 +2121,85 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
+	 * Text of the validation control that keeps data-testid while Hub swaps the label
+	 * (Validate / Validating... / Cross Validate). Empty if the node cannot be read.
+	 */
+	private static String readValidationControlText(String repoPath) {
+		try {
+			String text = WebUI.getText(findTestObject(repoPath))
+			return text?.replaceAll(/\s+/, ' ')?.trim() ?: ""
+		} catch (Exception e) {
+			return ""
+		}
+	}
+
+	/**
+	 * After click, Hub sets the same button to Validating... and disables it, then
+	 * restores the idle label when the job ends. Wait on that testid control, not
+	 * //button[.='Validate'], which leaves the DOM during the job.
+	 */
+	private static void waitForValidationButtonCycle(String repoPath, String idleLabel, String logName) {
+		KeywordUtil.logInfo(logName + ": waiting to see Validating...")
+		long startedDeadlineMs = System.currentTimeMillis() + 30_000L
+		boolean sawValidating = false
+		String lastText = ""
+		String lastLogged = null
+		while (System.currentTimeMillis() < startedDeadlineMs) {
+			lastText = readValidationControlText(repoPath)
+			if (!lastText.equals(lastLogged)) {
+				KeywordUtil.logInfo(logName + ": button text='" + lastText + "'")
+				lastLogged = lastText
+			}
+			if (lastText.equalsIgnoreCase("Validating...")) {
+				sawValidating = true
+				break
+			}
+			WebUI.delay(1)
+		}
+		if (!sawValidating) {
+			KeywordUtil.markFailedAndStop(logName + ": never saw Validating... after click (last text='" + lastText + "')")
+		}
+		KeywordUtil.logInfo(logName + ": seeing Validating...; waiting for job to finish (up to 5 minutes)")
+		long finishedStartedMs = System.currentTimeMillis()
+		long finishedDeadlineMs = finishedStartedMs + 300_000L
+		long lastHeartbeatMs = finishedStartedMs
+		while (System.currentTimeMillis() < finishedDeadlineMs) {
+			lastText = readValidationControlText(repoPath)
+			if (!lastText.equals(lastLogged)) {
+				KeywordUtil.logInfo(logName + ": button text='" + lastText + "'")
+				lastLogged = lastText
+			}
+			if (lastText.equalsIgnoreCase(idleLabel)) {
+				try {
+					WebElement el = WebUI.findWebElement(findTestObject(repoPath), 5)
+					if (el != null && el.isEnabled()) {
+						KeywordUtil.logInfo(logName + ": found " + idleLabel + " enabled again")
+						return
+					}
+					KeywordUtil.logInfo(logName + ": seeing " + idleLabel + " but still disabled; waiting")
+				} catch (StaleElementReferenceException e) {
+					KeywordUtil.logInfo(logName + ": stale control while waiting for idle, retrying")
+				} catch (Exception e) {
+					KeywordUtil.logInfo(logName + ": could not read enabled state (" + e.getMessage() + "), retrying")
+				}
+			}
+			if (System.currentTimeMillis() - lastHeartbeatMs >= 15_000L) {
+				long elapsedSec = (System.currentTimeMillis() - finishedStartedMs) / 1000L
+				KeywordUtil.logInfo(logName + ": still seeing '" + lastText + "'; waiting (" + elapsedSec + "s elapsed)")
+				lastHeartbeatMs = System.currentTimeMillis()
+			}
+			WebUI.delay(2)
+		}
+		KeywordUtil.markFailedAndStop(logName + ": " + idleLabel + " did not finish within 5 minutes (last text='" + lastText + "')")
+	}
+
+	/**
 	 * Click Validate and wait until it is enabled again (validation finished).
 	 * uploadFolder already waited up to 180s for the Uploading overlay. If the latest
 	 * Metadata batch is Failed, stop immediately so a dead ingest does not sit here.
-	 * After a successful ingest Validate enables in a few seconds. After click, the
-	 * Validate label can leave the DOM while the job runs, so do not use
-	 * waitUntilEnabledOrStop here. Wait up to 5 minutes for disabled to clear (CTDC
-	 * can take a few minutes) and stop if it never does.
+	 * After click, Hub changes the same button to Validating... (disabled). Wait for
+	 * that label (job started), then up to 5 minutes for Validate enabled again
+	 * (CTDC can take a few minutes). Do not poll //button[.='Validate'] during the job.
 	 */
 	@Keyword
 	static clickValidateButton() {
@@ -2100,10 +2208,16 @@ class DataSubmissions extends TestRunner {
 		if (batchStatus.equalsIgnoreCase("Failed")) {
 			KeywordUtil.markFailedAndStop("clickValidateButton: latest Metadata batch is Failed; Validate will not run.")
 		}
+		KeywordUtil.logInfo("clickValidateButton: waiting for Validate to be enabled")
 		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 30, 'Validate after metadata upload')
+		KeywordUtil.logInfo("clickValidateButton: found Validate enabled")
+		KeywordUtil.logInfo("clickValidateButton: clicking Validate")
 		TestRunner.clickTab('CRDC/DataSubmissions/Validate-Btn')
-		KeywordUtil.logInfo("Waiting for Validation to finish - waiting up to 5 minutes")
-		WebUI.waitForElementNotHasAttribute(findTestObject('CRDC/DataSubmissions/Validate-Btn'), 'disabled', 300, FailureHandling.STOP_ON_FAILURE)
+		KeywordUtil.logInfo("clickValidateButton: clicked Validate")
+		waitForValidationButtonCycle(
+			'CRDC/AILocators/DataSubmissions/Detail/ValidationControls/Validate-Btn',
+			'Validate',
+			'clickValidateButton')
 	}
 
 	/**
@@ -2114,10 +2228,16 @@ class DataSubmissions extends TestRunner {
 	 */
 	@Keyword
 	void clickCrossValidateButton() {
+		KeywordUtil.logInfo("clickCrossValidateButton: waiting for Cross Validate to be enabled")
 		WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn'), 30)
+		KeywordUtil.logInfo("clickCrossValidateButton: found Cross Validate enabled")
+		KeywordUtil.logInfo("clickCrossValidateButton: clicking Cross Validate")
 		WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn')
-		KeywordUtil.logInfo("Waiting for cross-validation to finish - waiting up to 5 minutes")
-		WebUI.waitForElementNotHasAttribute(findTestObject('CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn'), 'disabled', 300)
+		KeywordUtil.logInfo("clickCrossValidateButton: clicked Cross Validate")
+		waitForValidationButtonCycle(
+			'CRDC/AILocators/DataSubmissions/Detail/ValidationControls/CrossValidate-Btn',
+			'Cross Validate',
+			'clickCrossValidateButton')
 	}
 
 	/**
@@ -2587,12 +2707,7 @@ class DataSubmissions extends TestRunner {
 			WebUI.delay(2)
 
 			// Step 2: Select node type from dropdown
-			KeywordUtil.logInfo("Step 2: Selecting node type '" + node + "' from dropdown")
-			WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn'), 30)
-			WebUI.click(findTestObject('CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn'))
-			WebUI.delay(1)
-			WebElement option = driver.findElement(By.xpath("//li[normalize-space(text())='" + node + "']"))
-			option.click()
+			selectDataViewNodeType(driver, node)
 			WebUI.delay(2)
 			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
 			WebUI.delay(1)
@@ -2644,12 +2759,7 @@ class DataSubmissions extends TestRunner {
 			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
 			WebUI.delay(2)
 
-			KeywordUtil.logInfo("Selecting node type '" + node + "' from dropdown")
-			WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn'), 30)
-			WebUI.click(findTestObject('CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/NodeType-Ddn'))
-			WebUI.delay(1)
-			WebElement option = driver.findElement(By.xpath("//li[normalize-space(text())='" + node + "']"))
-			option.click()
+			selectDataViewNodeType(driver, node)
 			WebUI.delay(2)
 			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
 			WebUI.delay(1)
