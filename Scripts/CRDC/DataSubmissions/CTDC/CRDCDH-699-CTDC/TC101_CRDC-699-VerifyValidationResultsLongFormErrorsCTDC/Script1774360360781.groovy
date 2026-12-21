@@ -52,7 +52,7 @@ CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata
 CustomKeywords.'utilities.Login.switchUser'('Dcp')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
-CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
+DataSubmissions.changeDataModelVersion('4.10.0')
 CustomKeywords.'utilities.Login.switchUser'('Submitter')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
