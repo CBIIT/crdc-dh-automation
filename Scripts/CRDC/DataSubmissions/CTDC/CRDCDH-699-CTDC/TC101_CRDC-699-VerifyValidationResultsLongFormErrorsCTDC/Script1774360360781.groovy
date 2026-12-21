@@ -27,6 +27,7 @@ import org.openqa.selenium.support.ui.WebDriverWait as WebDriverWait
 import java.nio.file.Path as Path
 import java.nio.file.Paths as Paths
 import com.kms.katalon.core.testdata.TestDataFactory
+import utilities.DataSubmissions as DataSubmissions
 
 /*This test script:
  - Opens the browser of choice: Chrome, Firefox or Edge
@@ -46,7 +47,15 @@ WebUI.delay(2)
 //Create DS
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'CTDC','autoQA - AutomationQA_Study')
-CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.Login.switchUser'('Dcp')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
+CustomKeywords.'utilities.Login.switchUser'('Submitter')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
 
 //Upload data via folder
 CustomKeywords.'utilities.DataSubmissions.uploadFolder'('CRDCDH-699_TC101')
