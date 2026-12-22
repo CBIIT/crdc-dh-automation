@@ -410,6 +410,8 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 	 * Logs in to CRDC via Login.gov 2FA / OTP using a dynamic TOTP secret.
 	 * If Login.gov reports another browser or already-logged-in, close the browser
 	 * and start a new Chrome session instead of typing on that page.
+	 * System Use Continue is the Hub warning banner (not Login.gov). If it is absent
+	 * but Login is there, skip Continue. If Hub login chrome is missing, restart the session.
 	 * @param pbacUser One of: Admin, Fedlead, Dcp, Submitter, User
 	 */
 	@Keyword
@@ -435,16 +437,17 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 
 		for (int session = 0; session < SESSION_MAX_ATTEMPTS && !loggedIn; session++) {
 			if (session > 0) {
-				KeywordUtil.logInfo("Login.gov session conflict. Closing browser and starting a new session (attempt ${session + 1} of ${SESSION_MAX_ATTEMPTS}).")
+				KeywordUtil.logInfo("Closing browser and starting a new session (attempt ${session + 1} of ${SESSION_MAX_ATTEMPTS}).")
 				WebUI.delay(10)
 				WebUI.closeBrowser()
 				navigateToCrdc()
 				WebUI.setViewPortSize(1920, 1080)
 			}
 
-			clickTab('CRDC/NavBar/WarningBanner_Continue-Btn')
-			clickTab('CRDC/Login/LoginPageLogin-Btn')
-			clickTab('CRDC/Login/Login.gov-Btn')
+			if (!dismissSystemUseAndOpenLoginGov()) {
+				KeywordUtil.logInfo("loginToCrdcOtp: Hub login chrome not present; starting a new session.")
+				continue
+			}
 			enterLoginGovCredentials(userEmail, userPassword)
 
 			int otpAttempts = 0
@@ -505,7 +508,7 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 		}
 
 		if (!loggedIn) {
-			KeywordUtil.markFailed("OTP failed after ${SESSION_MAX_ATTEMPTS} browser sessions.")
+			KeywordUtil.markFailed("Login failed after ${SESSION_MAX_ATTEMPTS} browser sessions.")
 		} else {
 			WebUI.delay(2)
 			try {
@@ -515,6 +518,30 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 				KeywordUtil.logInfo("Could not capture submitter name for header verification: " + e.getMessage())
 			}
 		}
+	}
+
+	/**
+	 * Clicks Hub System Use Continue when it is shown, then Hub Login and Login.gov.
+	 * Continue is the warning banner on first load of CRDC, not a Login.gov control.
+	 * Returns false when Login.gov cannot be opened so the caller can restart Chrome.
+	 */
+	private boolean dismissSystemUseAndOpenLoginGov() {
+		if (WebUIUtils.fastElementPresent('CRDC/NavBar/WarningBanner_Continue-Btn', 10)) {
+			clickTab('CRDC/NavBar/WarningBanner_Continue-Btn')
+		} else {
+			KeywordUtil.logInfo("loginToCrdcOtp: System Use Continue not present (banner already dismissed or page is not Hub).")
+		}
+		if (WebUIUtils.fastElementPresent('CRDC/Login/LoginPageLogin-Btn', 10)) {
+			clickTab('CRDC/Login/LoginPageLogin-Btn')
+		} else {
+			KeywordUtil.logInfo("loginToCrdcOtp: Hub Login button not present.")
+		}
+		if (WebUIUtils.fastElementPresent('CRDC/Login/Login.gov-Btn', 10)) {
+			clickTab('CRDC/Login/Login.gov-Btn')
+			return true
+		}
+		KeywordUtil.logInfo("loginToCrdcOtp: Login.gov button not present.")
+		return false
 	}
 
 	private void enterLoginGovCredentials(String userEmail, String userPassword) {
@@ -557,6 +584,7 @@ class Login extends TestRunner implements Comparator<List<XSSFCell>>{
 
 	/**
 	 * Log out the current user, close the browser, and log in as another role in a fresh session.
+	 * logoutFromCrdc skips the user-menu clicks when the menu is already gone.
 	 * @param role One of: Admin, Fedlead, Dcp, Submitter, User
 	 */
 	@Keyword
