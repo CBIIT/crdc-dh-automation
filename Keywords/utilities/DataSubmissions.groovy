@@ -445,49 +445,67 @@ class DataSubmissions extends TestRunner {
 		}
 		try {
 			WebDriver driver = DriverFactory.getWebDriver()
-			// 1. Click first Upload Errors link
-			TestObject errorCountBtn = findTestObject("CRDC/AILocators/DataSubmissions/Detail/UploadActivity/ErrorCount-Btn")
+			// 1. Click first Upload Errors link. JS click + retry: native WebUI.click often misses
+			// while Upload Activities is refetching after the Failed batch lands.
+			String errorLinkPath = "CRDC/AILocators/DataSubmissions/Detail/UploadActivity/ErrorCount-Btn"
+			TestObject errorCountBtn = findTestObject(errorLinkPath)
 			boolean errorLinkPresent = WebUI.waitForElementPresent(errorCountBtn, 10)
 			if (!errorLinkPresent) {
 				ValidationReport.addValidationReportItem(sectionName, "Error link clickable", "present", "not found", "Fail")
 				KeywordUtil.markFailed("verifyUploadActivitiesFailedErrorsModal: Upload Errors link not found.")
 				return
 			}
+			WebUI.waitForElementClickable(errorCountBtn, 10)
 			ValidationReport.addValidationReportItem(sectionName, "Error link clickable", "present", "found", "Pass")
-			WebUI.click(errorCountBtn)
-			WebUI.delay(1)
-			// 2. Wait for modal
-			boolean modalPresent = WebUI.waitForElementPresent(findTestObject("CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/Dialog"), 10)
+			TestObject errorDialog = findTestObject("CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/Dialog")
+			boolean modalPresent = false
+			for (int attempt = 1; attempt <= 3; attempt++) {
+				WebUIUtils.clickTab(errorLinkPath)
+				modalPresent = WebUI.waitForElementPresent(errorDialog, 5)
+				if (modalPresent) {
+					KeywordUtil.logInfo("verifyUploadActivitiesFailedErrorsModal: error details dialog open after click attempt " + attempt)
+					break
+				}
+				KeywordUtil.logInfo("verifyUploadActivitiesFailedErrorsModal: dialog not open after click attempt " + attempt)
+			}
 			if (!modalPresent) {
 				ValidationReport.addValidationReportItem(sectionName, "Modal displayed", "displayed", "not displayed", "Fail")
 				KeywordUtil.markFailed("verifyUploadActivitiesFailedErrorsModal: Error details modal did not appear.")
 				return
 			}
 			ValidationReport.addValidationReportItem(sectionName, "Modal displayed", "displayed", "displayed", "Pass")
-			// 3. Read modal error list (v1: items are "1. msg", "2. msg" inside error-details-error-list)
+			// 3. Read numbered items from the list container's textContent.
+			// Hub caps the list at 290px with overflow-y auto; Selenium getText() is
+			// visible-only and drops lines below the fold (TC110: expected 4, actual 3).
+			JavascriptExecutor js = (JavascriptExecutor) driver
 			String listContainerXpath = givexpath("CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/ErrorList-Container")
-			WebElement listContainer = driver.findElement(By.xpath(listContainerXpath))
-			List<WebElement> itemElements = Utils.getListWebElements("CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/ErrorList-Item")
-			if (itemElements.isEmpty()) {
-				// Fallback: container text may be in direct structure
-				String fullText = listContainer.getText()
-				List<String> actualErrors = []
+			int headerCount = 0
+			try {
+				String countLabel = WebUI.getText(findTestObject("CRDC/AILocators/DataSubmissions/ErrorDetailsDialog/ErrorCount-Lbl"))
+				def countMatch = (countLabel ?: "") =~ /(\d+)/
+				if (countMatch.find()) {
+					headerCount = Integer.parseInt(countMatch.group(1))
+				}
+			} catch (Exception ignore) {}
+			List<String> actualErrors = []
+			for (int waitTry = 1; waitTry <= 5; waitTry++) {
+				WebElement listContainer = driver.findElement(By.xpath(listContainerXpath))
+				String fullText = (String) js.executeScript("return arguments[0].textContent;", listContainer)
+				actualErrors = []
 				if (fullText != null && !fullText.trim().isEmpty()) {
 					String[] parts = fullText.split(/\d+\.\s/)
 					for (int i = 1; i < parts.length; i++) {
 						String t = parts[i].trim()
-						if (!t.isEmpty()) actualErrors.add(t)
+						if (!t.isEmpty()) {
+							actualErrors.add(t)
+						}
 					}
 				}
-				verifyUploadErrorsModalCompare(tcName, actualErrors)
-				return
-			}
-			List<String> actualErrors = []
-			for (WebElement el : itemElements) {
-				String t = el.getText()?.trim() ?: ""
-				if (t.matches(/^\d+\.\s+.+/)) {
-					actualErrors.add(t.replaceFirst(/^\d+\.\s*/, ""))
+				if (!actualErrors.isEmpty() && (headerCount == 0 || actualErrors.size() >= headerCount)) {
+					break
 				}
+				KeywordUtil.logInfo("verifyUploadActivitiesFailedErrorsModal: have " + actualErrors.size() + " list item(s), header count=" + headerCount + "; retry " + waitTry)
+				WebUI.delay(1)
 			}
 			verifyUploadErrorsModalCompare(tcName, actualErrors)
 		} catch (Exception e) {
@@ -2195,16 +2213,29 @@ class DataSubmissions extends TestRunner {
 
 	/**
 	 * Click Validate and wait until it is enabled again (validation finished).
-	 * uploadFolder already waited up to 180s for the Uploading overlay. If the latest
-	 * Metadata batch is Failed, stop immediately so a dead ingest does not sit here.
-	 * After click, Hub changes the same button to Validating... (disabled). Wait for
-	 * that label (job started), then up to 5 minutes for Validate enabled again
+	 * Wait out the Uploading overlay and Metadata row (uploadFolder already did; uploadMetadataUI
+	 * does not). If the latest Metadata batch is Failed, stop immediately so a dead ingest
+	 * does not sit here. After click, Hub changes the same button to Validating... (disabled).
+	 * Wait for that label (job started), then up to 5 minutes for Validate enabled again
 	 * (CTDC can take a few minutes). Do not poll //button[.='Validate'] during the job.
 	 */
 	@Keyword
 	static clickValidateButton() {
+		Utils.waitForElementToDisappear('CRDC/DataSubmissions/Validation/Uploading-Text', 180)
 		String batchStatus = latestMetadataBatchStatus()
 		KeywordUtil.logInfo("clickValidateButton: latest Metadata batch status='" + batchStatus + "'")
+		if (batchStatus.equalsIgnoreCase("Uploading")) {
+			KeywordUtil.logInfo("clickValidateButton: Metadata batch still Uploading; waiting for ingest to finish")
+			long deadline = System.currentTimeMillis() + 180000L
+			while (System.currentTimeMillis() < deadline && batchStatus.equalsIgnoreCase("Uploading")) {
+				WebUI.delay(2)
+				batchStatus = latestMetadataBatchStatus()
+			}
+			KeywordUtil.logInfo("clickValidateButton: latest Metadata batch status='" + batchStatus + "' after upload wait")
+			if (batchStatus.equalsIgnoreCase("Uploading")) {
+				KeywordUtil.markFailedAndStop("clickValidateButton: Metadata batch still Uploading after 180s.")
+			}
+		}
 		if (batchStatus.equalsIgnoreCase("Failed")) {
 			KeywordUtil.markFailedAndStop("clickValidateButton: latest Metadata batch is Failed; Validate will not run.")
 		}
