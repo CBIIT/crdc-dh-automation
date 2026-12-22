@@ -1991,6 +1991,9 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	private static final String DEFAULT_REJECTION_COMMENT = "Automated test rejection - CRDC submission request."
 	private static final String DEFAULT_APPROVAL_COMMENT = "Automated test approval - CRDC submission request."
 	private static final String DEFAULT_INQUIRE_COMMENT = "Automated test inquire - CRDC submission request."
+	private static final String SR_RETURN_REQUEST_TITLE = "Return request to user"
+	private static final String SR_RETURN_REQUEST_BODY =
+			"Are you sure you want to move this submission request to Inquired and return it to the user?"
 	private static final String SR_FORM_BASE = "CRDC/AILocators/SubmissionRequests/Form"
 	/** ValidationReport section for submission-request UI checks (snackbar, etc.); aligns with list section naming. */
 	private static final String SECTION_SUBMISSION_REQUEST_UI = "Submission Request"
@@ -2210,21 +2213,36 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
-	 * Federal-lead (or reviewer) flow: same navigation as rejectSubmissionRequest — list filter by study,
-	 * open the row Review action, select the Review section in the form sidebar, then Request Additional
-	 * Information (Inquire) with a comment and confirm.
+	 * Federal-lead (or reviewer) flow: list filter by study, open Review, select the Review section,
+	 * then CRDCDH-4007 Return request to user (confirm-only modal, no review comment).
 	 *
 	 * @param studyName Study title or search string for the Study filter (minimum 3 characters)
-	 * @param inquireComment Optional reviewer comment for the inquire dialog; if omitted or blank, a default automated-test message is used
+	 * @param inquireComment Unused after CRDCDH-4007; kept so existing callers compile. Logged when a non-default value is passed.
 	 */
 	@Keyword
 	public static void inquireSubmissionRequest(String studyName, String inquireComment = DEFAULT_INQUIRE_COMMENT) {
-		if (openSubmissionRequestReview(studyName, "inquireSubmissionRequest") == null) return
-			String comment = (inquireComment != null && !inquireComment.trim().isEmpty()) ? inquireComment.trim() : DEFAULT_INQUIRE_COMMENT
-		confirmReviewDecision(SR_FORM_BASE + "/Navigation/Inquire-Btn",
-				"CRDC/AILocators/SubmissionRequests/InquireDialog/ReviewComment-TxtBx",
-				"CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn", comment)
-		KeywordUtil.logInfo("inquireSubmissionRequest: completed for study token.")
+		if (openSubmissionRequestReview(studyName, "inquireSubmissionRequest") == null) {
+			return
+		}
+		if (inquireComment != null && !inquireComment.trim().isEmpty() && inquireComment.trim() != DEFAULT_INQUIRE_COMMENT) {
+			KeywordUtil.logInfo("inquireSubmissionRequest: ignoring inquireComment after CRDCDH-4007 (confirm-only modal).")
+		}
+		WebUIUtils.clickTab(SR_FORM_BASE + "/Navigation/Inquire-Btn")
+		WebUI.waitForElementVisible(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
+		WebUI.verifyElementText(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Title-Lbl"), SR_RETURN_REQUEST_TITLE)
+		WebUI.verifyTextPresent(SR_RETURN_REQUEST_BODY, false)
+		boolean commentGone = WebUI.verifyElementNotPresent(
+				findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/ReviewComment-TxtBx"),
+				5, FailureHandling.OPTIONAL)
+		if (!commentGone) {
+			KeywordUtil.markFailedAndStop("inquireSubmissionRequest: review comment field is still present (CRDCDH-4007 confirm-only modal).")
+			return
+		}
+		WebUI.waitForElementClickable(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn"), 10)
+		WebUIUtils.clickTab("CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn")
+		WebUI.waitForElementNotPresent(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
+		WebUI.delay(2)
+		KeywordUtil.logInfo("inquireSubmissionRequest: Return request to user confirmed (CRDCDH-4007).")
 	}
 
 	/**
