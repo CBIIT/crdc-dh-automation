@@ -1318,27 +1318,12 @@ class DataSubmissions extends TestRunner {
 		return s.trim().replaceAll(/[.]+$/, "").toLowerCase()
 	}
 
-	/**
-	 * Wait for a visible enabled option in any open MUI listbox, then click it.
-	 * Katalon 11 sets implicit wait to 0 and Selenium findElement returns leftover
-	 * hidden menus, so we must wait for a displayed li ourselves.
-	 * Playwright auto-waits for a visible option before click, so this helper
-	 * should not be ported; use getByRole option (or equivalent) instead.
-	 */
 	private void clickVisibleListboxOption(WebDriver driver, String optionText) {
-		clickVisibleListboxOption(driver, optionText, 10)
+		WebUIUtils.clickVisibleListboxOption(driver, optionText, 10)
 	}
 
 	private void clickVisibleListboxOption(WebDriver driver, String optionText, int timeoutSeconds) {
-		String escaped = optionText == null ? "" : optionText.replace("'", "''")
-		String xpath = "//*[@role='listbox']//li[normalize-space()='" + escaped + "']"
-		KeywordUtil.logInfo("Waiting up to " + timeoutSeconds + "s for listbox option '" + optionText + "'")
-		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds)).until { WebDriver d ->
-			List<WebElement> found = d.findElements(By.xpath(xpath))
-			return found.find { it.isDisplayed() && it.isEnabled() }
-		}
-		opt.click()
-		KeywordUtil.logInfo("Clicked listbox option '" + optionText + "'")
+		WebUIUtils.clickVisibleListboxOption(driver, optionText, timeoutSeconds)
 	}
 
 	/**
@@ -3536,7 +3521,7 @@ class DataSubmissions extends TestRunner {
 		WebDriver driver = DriverFactory.getWebDriver()
 		WebElement versionEl = WebUI.findWebElement(versionDd, 10)
 		new Actions(driver).moveToElement(versionEl).click().perform()
-		new DataSubmissions().clickVisibleListboxOption(driver, optionLabel, 20)
+		WebUIUtils.clickVisibleListboxOption(driver, optionLabel, 20)
 		WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/UpdateDialog/Save-Btn')
 		WebUI.waitForElementNotPresent(findTestObject('CRDC/AILocators/DataSubmissions/UpdateDialog/Dialog'), 20)
 		TestObject modelLbl = findTestObject('CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/ModelVersion-Lbl')

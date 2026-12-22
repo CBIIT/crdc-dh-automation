@@ -373,6 +373,28 @@ class WebUIUtils {
 	}
 
 	/**
+	 * Wait for a visible enabled option in any open MUI listbox, then click it.
+	 * Katalon 11 sets implicit wait to 0 and Selenium findElement returns leftover
+	 * hidden menus, so wait for a displayed li. Scripts should keep using page helpers
+	 * rather than calling this from a test case.
+	 */
+	static void clickVisibleListboxOption(WebDriver driver, String optionText) {
+		clickVisibleListboxOption(driver, optionText, 10)
+	}
+
+	static void clickVisibleListboxOption(WebDriver driver, String optionText, int timeoutSeconds) {
+		String escaped = optionText == null ? "" : optionText.replace("'", "''")
+		String xpath = "//*[@role='listbox']//li[normalize-space()='" + escaped + "']"
+		KeywordUtil.logInfo("Waiting up to " + timeoutSeconds + "s for listbox option '" + optionText + "'")
+		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds)).until { WebDriver d ->
+			List<WebElement> found = d.findElements(By.xpath(xpath))
+			return found.find { it.isDisplayed() && it.isEnabled() }
+		}
+		opt.click()
+		KeywordUtil.logInfo("Clicked listbox option '" + optionText + "'")
+	}
+
+	/**
 	 * Click an element by its Object Repository path/name.
 	 * Resolves XPath from the TestObject, scrolls into view, and clicks via JavaScript.
 	 * Retries up to 3 times on StaleElementReferenceException.

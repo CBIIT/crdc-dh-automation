@@ -153,6 +153,31 @@ class Pbac extends TestRunner {
 		KeywordUtil.markFailed("Unable to click ${locatorKey} after stale retries")
 	}
 
+	/**
+	 * Open the Role dropdown and click a visible listbox option. Retries if the
+	 * menu did not open (Katalon 11 / leftover hidden li).
+	 */
+	private static void selectPbacRoleFromDropdown(String roleDisplay) {
+		WebDriver driver = DriverFactory.getWebDriver()
+		Exception last = null
+		for (int attempt = 1; attempt <= 3; attempt++) {
+			try {
+				clickPbacRoleDropdown()
+				WebUIUtils.clickVisibleListboxOption(driver, roleDisplay, 10)
+				return
+			} catch (Exception e) {
+				last = e
+				KeywordUtil.logInfo("selectPbacRoleFromDropdown: attempt " + attempt + " failed for '" + roleDisplay + "': " + e.getMessage())
+				try {
+					new Actions(driver).sendKeys(Keys.ESCAPE).perform()
+				} catch (Exception ignored) {
+				}
+				WebUI.delay(1)
+			}
+		}
+		throw last
+	}
+
 	private static void clickPbacPermissionCheckbox(WebElement cb) {
 		try {
 			cb.click()
@@ -498,9 +523,6 @@ class Pbac extends TestRunner {
 			return
 		}
 
-		clickPbacRoleDropdown()
-		KeywordUtil.logInfo("Clicked role dropdown")
-
 		// Find an alternate role to toggle to
 		String alternateRole = ROLE_DISPLAY_MAP.values().find { it != roleDisplay }
 		if (!alternateRole) {
@@ -508,22 +530,11 @@ class Pbac extends TestRunner {
 			return
 		}
 
-		// Select alternate role
-		TestObject alternateOption = findTestObject('CRDC/ManageUsers/RoleDdn-Option', [('role') : alternateRole])
-		WebUI.waitForElementClickable(alternateOption, 10)
-		WebUI.click(alternateOption)
+		selectPbacRoleFromDropdown(alternateRole)
 		KeywordUtil.logInfo("Selected alternate role: ${alternateRole}")
 		WebUI.delay(2)
 
-		// Open dropdown again
-		clickPbacRoleDropdown()
-		KeywordUtil.logInfo("Clicked role dropdown again")
-		WebUI.delay(2)
-
-		// Re-select target role
-		TestObject targetOption = findTestObject('CRDC/ManageUsers/RoleDdn-Option', [('role') : roleDisplay])
-		WebUI.waitForElementClickable(targetOption, 10)
-		WebUI.click(targetOption)
+		selectPbacRoleFromDropdown(roleDisplay)
 		KeywordUtil.logInfo("Selected target role: ${roleDisplay}")
 		WebUI.delay(2)
 
@@ -1595,10 +1606,7 @@ class Pbac extends TestRunner {
 				if (roleKey == 'Dcp') {
 					return
 				}
-				clickPbacRoleDropdown()
-				TestObject roleOption = findTestObject('CRDC/ManageUsers/RoleDdn-Option', [('role') : roleDisplay])
-				WebUI.waitForElementClickable(roleOption, 10)
-				WebUI.click(roleOption)
+				selectPbacRoleFromDropdown(roleDisplay)
 				WebUI.delay(2)
 				boolean hiddenPresent = WebUIUtils.fastElementPresent('CRDC/AILocators/Users/Profile/DataCommons-Ddn', 3)
 				String hiddenActual = hiddenPresent ? "displayed" : "not present"
@@ -1608,10 +1616,7 @@ class Pbac extends TestRunner {
 				}
 			}
 
-			clickPbacRoleDropdown()
-			TestObject dcpOption = findTestObject('CRDC/ManageUsers/RoleDdn-Option', [('role') : ROLE_DISPLAY_MAP['Dcp']])
-			WebUI.waitForElementClickable(dcpOption, 10)
-			WebUI.click(dcpOption)
+			selectPbacRoleFromDropdown(ROLE_DISPLAY_MAP['Dcp'])
 			WebUI.delay(2)
 			boolean shown = WebUI.waitForElementVisible(findTestObject('CRDC/AILocators/Users/Profile/DataCommons-Ddn'), 10, FailureHandling.OPTIONAL)
 			ValidationReport.addValidationReportItem('CRDCDH-502 Data Commons', "Edit Submitter after Role=${ROLE_DISPLAY_MAP['Dcp']}: Data Commons appears", "displayed", shown ? "displayed" : "not present", shown ? "Pass" : "Fail")
