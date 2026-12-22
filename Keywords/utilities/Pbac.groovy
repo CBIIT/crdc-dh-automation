@@ -1191,7 +1191,7 @@ class Pbac extends TestRunner {
 		permissionToCheck["submission_request:review"] = {
 			KeywordUtil.logInfo("Verifying SR Review...")
 			try {
-				//Verify the Review button on SR list page exists and the Approve, Reject, Request Additional Information buttons on SR form review page exists
+				//Verify the Review button on SR list page exists and the Approve, Reject, Return request to user buttons on SR form review page exists
 				boolean srReviewExists = false, srApproveRejectRequestInfoExist = false;
 				//Review button flow
 				Utils.waitForElementToDisappear('CRDC/DataSubmissions/Loading-Icon', 30)
@@ -1208,7 +1208,7 @@ class Pbac extends TestRunner {
 
 				//only run if the Review button is available
 				if (srReviewExists) {
-					//Approve, Reject, Request Additional Information buttons flow
+					//Approve, Reject, Return request to user (Inquire-Btn id) flow
 					clickTab('CRDC/SubmissionRequest/Review-Btn')
 					clickTab('CRDC/AILocators/SubmissionRequests/Form/Navigation/Review-Btn')
 					srApproveRejectRequestInfoExist = WebUI.verifyElementPresent(findTestObject("CRDC/AILocators/SubmissionRequests/Form/Navigation/Approve-Btn"), 5, FailureHandling.OPTIONAL) &&

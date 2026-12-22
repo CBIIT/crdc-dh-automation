@@ -588,10 +588,22 @@ class ManageStudies extends TestRunner {
 
 	/**
 	 * Verifies the export control is visible, enabled, and shows the enabled-state tooltip when the table has rows.
+	 * Waits for the generic-table loading row to go away and pagination total to be greater than 0 so hover
+	 * does not run while count is still settling (Fed Lead default list can be large).
 	 */
 	@Keyword
 	void verifyManageStudiesExportUiWhenHasData() {
 		KeywordUtil.logInfo("--- verifyManageStudiesExportUiWhenHasData ---")
+		try {
+			Utils.waitForElementToDisappear('CRDC/AILocators/GenericTable/LoadingRow', 15)
+		} catch (Exception e) {
+			KeywordUtil.logInfo("verifyManageStudiesExportUiWhenHasData: loading-row wait: " + e.getMessage())
+		}
+		int total = WebUIUtils.getTableTotalEntryCount(15)
+		if (total <= 0) {
+			KeywordUtil.markFailed("verifyManageStudiesExportUiWhenHasData: expected pagination total > 0 before export tooltip, got " + total)
+			return
+		}
 		WebUIUtils.verifyElementDisplayed(findTestObject('CRDC/AILocators/Studies/List/ExportStudies-Btn'))
 		TestObject exportBtn = findTestObject('CRDC/AILocators/Studies/List/ExportStudies-Btn')
 		WebUIUtils.waitUntilStableForButtonEnabledOrDisabled(exportBtn, 'enabled', 30)

@@ -7,7 +7,7 @@
    <selectorCollection>
       <entry>
          <key>BASIC</key>
-         <value>//button[.=&apos;Confirm to move to Inquired&apos;]</value>
+         <value>//*[@role=&apos;dialog&apos;]//button[normalize-space(.)=&apos;Confirm&apos;]</value>
       </entry>
    </selectorCollection>
    <selectorMethod>BASIC</selectorMethod>
@@ -18,7 +18,7 @@
       <matchCondition>equals</matchCondition>
       <name>xpath</name>
       <type>Main</type>
-      <value>//button[.=&apos;Confirm to move to Inquired&apos;]</value>
+      <value>//*[@role=&apos;dialog&apos;]//button[normalize-space(.)=&apos;Confirm&apos;]</value>
       <webElementGuid>50c39b8b-6fa4-4146-bf66-c406023ff782</webElementGuid>
    </webElementProperties>
 </WebElementEntity>
