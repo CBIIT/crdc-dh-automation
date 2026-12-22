@@ -61,7 +61,7 @@ CustomKeywords.'utilities.DataSubmissions.clickValidateButton'()
 // column. TC01 reuses shared IDs (CCDI, phs769076, consent_1, Key_*, CDS*_DNA), so status
 // (Updating existing data, program/study name mismatch) depends on released/completed data
 // in the environment and is not stable. Data View download content is covered by
-// CRDCDH-3839 TC01–TC03 and CRDCDH-2864 TC103/TC104. This case still checks Data View vs
+// CRDCDH-3839 TC01/TC02 and CRDCDH-2864 TC103/TC104. This case still checks Data View vs
 // upload (ignoring type/status) via verifyDataViewMatchesMetadataForTC.
 // CustomKeywords.'utilities.DataSubmissions.downloadAndCompareExpectedForTC'('TC01')
 

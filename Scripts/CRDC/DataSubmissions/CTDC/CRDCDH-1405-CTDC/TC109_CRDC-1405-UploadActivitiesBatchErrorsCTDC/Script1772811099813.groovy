@@ -16,12 +16,15 @@ WebUI.closeBrowser()
 
 CustomKeywords.'utilities.Login.navigateToCrdc'()
 WebUI.setViewPortSize(1920, 1080)
-CustomKeywords.'utilities.Login.loginToCrdcOtp'('Submitter')
+CustomKeywords.'utilities.Login.loginToCrdcOtp'('Dcp')
 WebUI.delay(2)
 
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'CTDC', 'autoQA - AutomationQA_Study')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
 
 CustomKeywords.'utilities.DataSubmissions.uploadFolder'('CRDCDH-1405_TC109')
 

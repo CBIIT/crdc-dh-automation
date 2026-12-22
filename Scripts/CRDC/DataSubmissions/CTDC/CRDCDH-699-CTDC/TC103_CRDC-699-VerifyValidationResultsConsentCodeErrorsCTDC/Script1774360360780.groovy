@@ -31,22 +31,25 @@ import com.kms.katalon.core.testdata.TestDataFactory
 /*This test script:
  - Opens the browser of choice: Chrome, Firefox or Edge
  - Driver opened by Katalon is used in Selenium.
- - Logs in as Submitter
- - Creates DS, uploads, and validates
+ - Logs in as DCP
+ - Creates DS, pins data model to 4.10.0, uploads, and validates
  - Verifies data submission dashboard
  */
 WebUI.closeBrowser()
 
-//Login as Submitter
+//Login as DCP
 CustomKeywords.'utilities.Login.navigateToCrdc'()
 WebUI.setViewPortSize(1920, 1080)
-CustomKeywords.'utilities.Login.loginToCrdcOtp'('Submitter')
+CustomKeywords.'utilities.Login.loginToCrdcOtp'('Dcp')
 WebUI.delay(2)
 
 //Create DS
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'CTDC','autoQA - AutomationQA_Study')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
 
 //Upload data via folder
 CustomKeywords.'utilities.DataSubmissions.uploadFolder'('CRDCDH-699_TC103')
