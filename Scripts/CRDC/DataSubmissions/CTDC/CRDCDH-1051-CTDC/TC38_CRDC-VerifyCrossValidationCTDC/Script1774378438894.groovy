@@ -1,6 +1,7 @@
 import static com.kms.katalon.core.testobject.ObjectRepository.findTestObject
 import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
 import internal.GlobalVariable as GlobalVariable
+import utilities.DataSubmissions as DataSubmissions
 
 /*
  * Scenario:
@@ -20,9 +21,9 @@ import internal.GlobalVariable as GlobalVariable
  * Flow:
  *   === Submitter ===
  *   1. Login as Submitter
- *   2. Create Submission 1 (metadata only, ATS study), upload program.tsv,
- *      validate, submit -> capture submission ID
- *   3. Go back to DS list, create Submission 2 for the SAME study, upload the
+ *   2. Create Submission 1 (metadata only, ATS study), pin data model to 4.10.0,
+ *      upload program.tsv, validate, submit -> capture submission ID
+ *   3. Go back to DS list, create Submission 2 for the SAME study, pin 4.10.0, upload the
  *      same program.tsv (same program_acronym values -- that is the cross-validation
  *      key for duplicate program nodes across submissions)
  *      validate, submit -> capture submission ID
@@ -49,6 +50,15 @@ CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab'
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'CTDC','autoQA - AutomationQA_CV_CTDC')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/List/Table/SubmissionName-Link')
 
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.Login.switchUser'('Dcp')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
+CustomKeywords.'utilities.Login.switchUser'('Submitter')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
+
 // Upload program metadata -- same program_acronym across both submissions (cross-validation key)
 CustomKeywords.'utilities.Pbac.uploadMetadataUI'('InputFiles/CRDC/MetadataData/TC38/CTDC_program.tsv')
 
@@ -68,6 +78,15 @@ String submissionId1 = CustomKeywords.'utilities.DataSubmissions.getSubmissionId
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'CTDC','autoQA - AutomationQA_CV_CTDC')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/List/Table/SubmissionName-Link')
+
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.Login.switchUser'('Dcp')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
+CustomKeywords.'utilities.Login.switchUser'('Submitter')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
 
 // Upload program metadata again -- program_acronym values are identical to Submission 1, which will trigger cross-validation conflicts
 CustomKeywords.'utilities.Pbac.uploadMetadataUI'('InputFiles/CRDC/MetadataData/TC38/CTDC_program.tsv')

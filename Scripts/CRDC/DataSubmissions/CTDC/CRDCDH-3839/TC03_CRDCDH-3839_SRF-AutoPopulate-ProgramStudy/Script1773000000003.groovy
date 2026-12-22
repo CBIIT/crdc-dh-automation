@@ -30,16 +30,19 @@ import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
 
 WebUI.closeBrowser()
 
-// --- Login as Submitter ---
+// --- Login as DCP ---
 CustomKeywords.'utilities.Login.navigateToCrdc'()
 WebUI.setViewPortSize(1920, 1080)
-CustomKeywords.'utilities.Login.loginToCrdcOtp'('Submitter')
+CustomKeywords.'utilities.Login.loginToCrdcOtp'('Dcp')
 WebUI.delay(2)
 
 // --- Create metadata-only CTDC submission for CTDC fixture study (SRF not automated in this TC) ---
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'CTDC', 'AUTOQA - AutomationQA_CRDCDH-3839-CTDC')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
 
 // --- Upload minimal program/study TSVs (columns omitted intentionally; validator fills from SRF on validate) ---
 CustomKeywords.'utilities.DataSubmissions.uploadFolder'('CRDCDH-3839_TC03')

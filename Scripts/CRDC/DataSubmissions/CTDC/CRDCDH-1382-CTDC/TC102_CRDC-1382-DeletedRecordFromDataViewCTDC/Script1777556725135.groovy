@@ -1,6 +1,7 @@
 import static com.kms.katalon.core.testobject.ObjectRepository.findTestObject
 import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
 import internal.GlobalVariable as GlobalVariable
+import utilities.DataSubmissions as DataSubmissions
 
 /*
  * CRDCDH-1405 TC113: Verify validation error message after deleting row from Data View for CTDC submission.
@@ -19,6 +20,15 @@ WebUI.delay(2)
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'both', 'CTDC', 'autoQA - AutomationQA_Study')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
+
+// Pin to CTDC 4.10.0 before upload. Hub current 5.0.0 ingest 500s; CTDC owns 5.0.0.
+CustomKeywords.'utilities.Login.switchUser'('Dcp')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
+CustomKeywords.'utilities.DataSubmissions.changeDataModelVersion'('4.10.0')
+CustomKeywords.'utilities.Login.switchUser'('Submitter')
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/NavBar/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissions.captureAndLogDataSubmissionIdFromList'(DataSubmissions.expectedSubmissionName)
 
 CustomKeywords.'utilities.CliUploader.uploadFilesViaCli'('CRDCDH-699_TC102', 'datafile')
 
