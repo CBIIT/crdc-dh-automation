@@ -32,6 +32,7 @@ WebUI.delay(2)
 
 //Create DS 1 and leave In Progress
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/Global/Header/Desktop/DataSubmissions-Tab')
+CustomKeywords.'utilities.DataSubmissionsList.failIfSubmittedOrReleasedExistForStudy'('AutomationQA_CV')
 CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'metadata only', 'GC','autoQA - AutomationQA_CV')
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
 CustomKeywords.'utilities.Utils.waitForElementToDisappear'('CRDC/DataSubmissions/Loading-Icon', 30)
@@ -67,9 +68,8 @@ WebUI.setText(findTestObject('CRDC/AILocators/DataSubmissions/Detail/Actions/Rej
 CustomKeywords.'utilities.WebUIUtils.clickTab'('Object Repository/CRDC/AILocators/DataSubmissions/Detail/Actions/ConfirmToReject-Btn')
 
 /*
- * Troubleshooting note in possible scenario that this test case fails:
- * Ensure that there are no DS that are in Submitted status for program: auto_program-cv
- * If there are, manually Reject them and rerun test case
+ * Troubleshooting: failIfSubmittedOrReleasedExistForStudy stops the run if
+ * AutomationQA_CV still has Submitted or Released DS. Reject those leftovers and rerun.
  */
 
 CustomKeywords.'utilities.ValidationReport.generateValidationReport'()
