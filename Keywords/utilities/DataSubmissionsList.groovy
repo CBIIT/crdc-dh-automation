@@ -2,6 +2,7 @@ package utilities
 
 import static com.kms.katalon.core.testobject.ObjectRepository.findTestObject
 import com.kms.katalon.core.annotation.Keyword
+import com.kms.katalon.core.model.FailureHandling
 import com.kms.katalon.core.util.KeywordUtil
 import com.kms.katalon.core.webui.driver.DriverFactory
 import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
@@ -391,8 +392,28 @@ class DataSubmissionsList extends TestRunner {
 	}
 
 	/**
+	 * Wait until the Data Submissions list shows the empty-table copy or at least one data row.
+	 * Leftover uses this so a real empty list is not retried as "table not loaded".
+	 */
+	private boolean waitForDataSubmissionsListEmptyOrRow(int timeoutSeconds) {
+		long deadline = System.currentTimeMillis() + (long) timeoutSeconds * 1000L
+		while (System.currentTimeMillis() < deadline) {
+			if (WebUI.waitForElementVisible(findTestObject("CRDC/AILocators/DataSubmissions/List/Table/Empty-Txt"), 1, FailureHandling.OPTIONAL)) {
+				KeywordUtil.logInfo("waitForDataSubmissionsListEmptyOrRow: empty copy visible")
+				return true
+			}
+			if (WebUI.waitForElementVisible(findTestObject("CRDC/AILocators/GenericTable/TableRow"), 1, FailureHandling.OPTIONAL)) {
+				KeywordUtil.logInfo("waitForDataSubmissionsListEmptyOrRow: data row visible")
+				return true
+			}
+		}
+		return false
+	}
+
+	/**
 	 * Preflight: fail and stop if any Data Submissions for the given study are already Submitted or Released.
 	 * Filters the list by Status Submitted and Released and the Study box (dbGaP / study name / acronym).
+	 * Waits for the empty-table copy or a data row (not the shared list reader's empty retries).
 	 * Does not write ValidationReport items; leftover rows are environment state, not a product assertion.
 	 *
 	 * @param studyFilter Study name, acronym, or dbGaP ID token for the Study filter (must be unique enough to avoid other studies)
@@ -406,7 +427,10 @@ class DataSubmissionsList extends TestRunner {
 		KeywordUtil.logInfo("--- failIfSubmittedOrReleasedExistForStudy: " + token + " ---")
 		navigateToDataSubmissionsList()
 		applyDataSubmissionsListFilters([status: 'Submitted, Released', dbGaP: token])
-		List<List<String>> rows = readDataSubmissionsListTableRows()
+		if (!waitForDataSubmissionsListEmptyOrRow(DEFAULT_TIMEOUT)) {
+			KeywordUtil.markFailedAndStop("failIfSubmittedOrReleasedExistForStudy: list did not show empty copy or a row for study '" + token + "'")
+		}
+		List<List<String>> rows = readGenericTableRowsViaJs(DriverFactory.getWebDriver())
 		int count = (rows == null) ? 0 : rows.size()
 		if (count > 0) {
 			int logLimit = Math.min(count, 5)

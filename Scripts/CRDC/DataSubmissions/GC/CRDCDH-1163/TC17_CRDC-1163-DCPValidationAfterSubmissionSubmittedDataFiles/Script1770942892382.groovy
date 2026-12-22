@@ -49,6 +49,8 @@ CustomKeywords.'utilities.DataSubmissions.createDataSubmission'('New', 'both', '
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/DataSubmissions/DataSubmissionName-Link')
 //Upload metadata file
 CustomKeywords.'utilities.Pbac.prepareUniqueMetadataAndUpload'('InputFiles/CRDC/MetadataData/PBAC/program.tsv', "program_acronym")
+// Parent nodes matching TC17/DataFiles/manifest.tsv so related-node does not need ATS leftovers.
+CustomKeywords.'utilities.DataSubmissions.uploadFolder'('TC17')
 //Upload data files
 CustomKeywords.'utilities.CliUploader.uploadFilesViaCli'('TC17', 'datafile')
 //Validate data. selectValidationTypeBoth waits until no batch in Upload Activities is still Uploading.
