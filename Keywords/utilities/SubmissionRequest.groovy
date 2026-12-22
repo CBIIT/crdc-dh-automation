@@ -1852,10 +1852,16 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
-	 * This function logs out from CRDC 
+	 * Logs out from CRDC. If the user menu is not on the page (session already gone,
+	 * overlay, or not on Hub), skip the clicks so switchUser can close the browser
+	 * and log in instead of waiting 20s for navbar-dropdown-name.
 	 */
 	@Keyword
 	public static void logoutFromCrdc() {
+		if (!WebUIUtils.fastElementPresent('CRDC/Login/UserProfile-Dd', 5)) {
+			KeywordUtil.logInfo("logoutFromCrdc: user menu not present; skipping logout clicks.")
+			return
+		}
 		clickTab('CRDC/Login/UserProfile-Dd')
 		clickTab('CRDC/Login/Logout-Link')
 	}
