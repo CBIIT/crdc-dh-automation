@@ -2,14 +2,14 @@ import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
 
 /*
  * TC14_EditExistingStudy
- * Logs in as Admin, finds an existing study by name on Manage Studies, and edits it with the given updates.
- * Run TC13_CreateNewStudy first to create "AutoStudy-TC13", or set studyNameToEdit to an existing study.
+ * Logs in as Admin, creates a unique study, then edits that study. Self-contained; does not need TC13 or a leftover name.
  *
  * Flow:
  *   1. Login as Admin (Manage Studies typically requires admin)
  *   2. navigateToManageStudies() – open Manage Studies list
- *   3. editExistingStudy(studyNameToEdit, updates) – find study, open Edit, apply updates, Save
- *   4. Generate validation report
+ *   3. addNewStudy() – unique autoQA-Study-<timestamp>, stored on autoStudyName
+ *   4. editExistingStudy(autoStudyName, updates) – find that study, open Edit, apply updates, Save
+ *   5. Generate validation report
  */
 WebUI.closeBrowser()
 
@@ -20,8 +20,9 @@ WebUI.delay(2)
 
 CustomKeywords.'utilities.ManageStudies.navigateToManageStudies'()
 WebUI.delay(2)
-// Edit an existing study: provide study name (exact or partial match in table) and fields to update
-String studyNameToEdit = 'AutoStudy-TC13-6'
+CustomKeywords.'utilities.ManageStudies.addNewStudy'()
+
+String studyNameToEdit = utilities.ManageStudies.autoStudyName
 Map updates = [
 	acronym: 'Edited-Existing-3',
 	accessTypes: 'Open Access',

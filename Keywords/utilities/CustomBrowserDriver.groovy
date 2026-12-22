@@ -102,6 +102,7 @@ public class CustomBrowserDriver {
 				File projectDownloadsDir = new File(RunConfiguration.getProjectDir(), "Downloads")
 				projectDownloadsDir.mkdirs()
 				options.addArguments("--headless");
+				options.addArguments("--window-size=1920,1080");
 				options.addArguments("--disable-dev-shm-usage");
 				options.addArguments("--no-sandbox");
 				options.addArguments("--disable-gpu");
@@ -117,6 +118,7 @@ public class CustomBrowserDriver {
 				options.addArguments("--force-time-zone=America/Chicago");
 				options.merge(dc);
 				drv  = new ChromeDriver(options)
+				drv.manage().window().setSize(new org.openqa.selenium.Dimension(1920, 1080))
 				DriverFactory.changeWebDriver(drv)
 				System.out.println("This is the value of dr from createwebdriver: "+drv)
 				break;

@@ -579,12 +579,8 @@ class DataSubmissions extends TestRunner {
 			List<List<String>> expectedRows = parseDataViewMetadataTsv(lines, expectedHeaderNames)
 
 			// Step 3: Select node from dropdown and wait for table refresh
-			WebUI.waitForElementClickable(findTestObject('CRDC/DataSubmissions/Validation/NodeType-Ddn'), 30)
-			WebUI.click(findTestObject('CRDC/DataSubmissions/Validation/NodeType-Ddn'))
-			WebUI.delay(1)
-			WebElement option = driver.findElement(By.xpath("//li[normalize-space(text())='" + node + "']"))
-			option.click()
-			WebUI.delay(1)
+			selectDataViewNodeType(driver, node)
+			waitForDataViewTableForNode(driver, node, expectedHeaderNames)
 
 			// Step 4: Read UI headers and rows (map by header name, not positional index)
 			List<String> uiHeaders = getDataViewTableHeaderNames(driver)
@@ -962,13 +958,11 @@ class DataSubmissions extends TestRunner {
 			for (List<?> pair in expectedList) {
 				String node = (String) pair.get(0)
 				String expectedPath = (String) pair.get(1)
+				List<String> expectedHeaderNames = new ArrayList<>()
+				parseDataViewMetadataTsv(Files.readAllLines(Paths.get(expectedPath)), expectedHeaderNames)
 				// Select node, click Download; file lands in project Downloads (Chrome prefs)
-				WebUI.waitForElementClickable(findTestObject("CRDC/DataSubmissions/Validation/NodeType-Ddn"), 30)
-				WebUI.click(findTestObject("CRDC/DataSubmissions/Validation/NodeType-Ddn"))
-				WebUI.delay(1)
-				WebElement option = driver.findElement(By.xpath("//li[normalize-space(text())='" + node + "']"))
-				option.click()
-				WebUI.delay(1)
+				selectDataViewNodeType(driver, node)
+				waitForDataViewTableForNode(driver, node, expectedHeaderNames)
 				WebUI.waitForElementClickable(findTestObject("CRDC/DataSubmissions/Validation/Download-Btn"), 10)
 				WebUI.click(findTestObject("CRDC/DataSubmissions/Validation/Download-Btn"))
 				WebUI.delay(5)
@@ -1324,27 +1318,12 @@ class DataSubmissions extends TestRunner {
 		return s.trim().replaceAll(/[.]+$/, "").toLowerCase()
 	}
 
-	/**
-	 * Wait for a visible enabled option in any open MUI listbox, then click it.
-	 * Katalon 11 sets implicit wait to 0 and Selenium findElement returns leftover
-	 * hidden menus, so we must wait for a displayed li ourselves.
-	 * Playwright auto-waits for a visible option before click, so this helper
-	 * should not be ported; use getByRole option (or equivalent) instead.
-	 */
 	private void clickVisibleListboxOption(WebDriver driver, String optionText) {
-		clickVisibleListboxOption(driver, optionText, 10)
+		WebUIUtils.clickVisibleListboxOption(driver, optionText, 10)
 	}
 
 	private void clickVisibleListboxOption(WebDriver driver, String optionText, int timeoutSeconds) {
-		String escaped = optionText == null ? "" : optionText.replace("'", "''")
-		String xpath = "//*[@role='listbox']//li[normalize-space()='" + escaped + "']"
-		KeywordUtil.logInfo("Waiting up to " + timeoutSeconds + "s for listbox option '" + optionText + "'")
-		WebElement opt = new WebDriverWait(driver, Duration.ofSeconds(timeoutSeconds)).until { WebDriver d ->
-			List<WebElement> found = d.findElements(By.xpath(xpath))
-			return found.find { it.isDisplayed() && it.isEnabled() }
-		}
-		opt.click()
-		KeywordUtil.logInfo("Clicked listbox option '" + optionText + "'")
+		WebUIUtils.clickVisibleListboxOption(driver, optionText, timeoutSeconds)
 	}
 
 	/**
@@ -1400,6 +1379,49 @@ class DataSubmissions extends TestRunner {
 			}
 		}
 		throw last
+	}
+
+	/**
+	 * Wait until Data View table headers match the selected node. The loading spinner can
+	 * already be gone before Hub swaps the table, so spinner-gone is not enough. Uses
+	 * TSV headers other than study.study_id, which appears on most nodes. Then delay so
+	 * default desc sort can land after Hub's extra fetch on node change.
+	 */
+	private void waitForDataViewTableForNode(WebDriver driver, String node, List<String> expectedHeaderNames) {
+		List<String> markers = new ArrayList<>()
+		if (expectedHeaderNames != null) {
+			for (String h : expectedHeaderNames) {
+				String t = h?.trim() ?: ""
+				if (t.isEmpty()) continue
+				if (t.equalsIgnoreCase("study.study_id")) continue
+				if (t.equalsIgnoreCase("type") || t.equalsIgnoreCase("status")) continue
+				markers.add(t)
+			}
+			if (markers.isEmpty()) {
+				for (String h : expectedHeaderNames) {
+					String t = h?.trim() ?: ""
+					if (!t.isEmpty()) markers.add(t)
+				}
+			}
+		}
+		if (markers.isEmpty()) {
+			KeywordUtil.logInfo("waitForDataViewTableForNode: no header markers for '" + node + "'; waiting for loading icon only")
+			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+			WebUI.delay(2)
+			return
+		}
+		KeywordUtil.logInfo("Waiting for Data View table headers for node '" + node + "'")
+		new WebDriverWait(driver, Duration.ofSeconds(20)).until { WebDriver d ->
+			try {
+				List<String> ui = getDataViewTableHeaderNames(d)
+				if (ui == null || ui.isEmpty()) return false
+				return markers.every { String m -> ui.any { it.equalsIgnoreCase(m) } }
+			} catch (Exception ignored) {
+				return false
+			}
+		}
+		Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+		WebUI.delay(2)
 	}
 
 	/**
@@ -3499,7 +3521,7 @@ class DataSubmissions extends TestRunner {
 		WebDriver driver = DriverFactory.getWebDriver()
 		WebElement versionEl = WebUI.findWebElement(versionDd, 10)
 		new Actions(driver).moveToElement(versionEl).click().perform()
-		new DataSubmissions().clickVisibleListboxOption(driver, optionLabel, 20)
+		WebUIUtils.clickVisibleListboxOption(driver, optionLabel, 20)
 		WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/UpdateDialog/Save-Btn')
 		WebUI.waitForElementNotPresent(findTestObject('CRDC/AILocators/DataSubmissions/UpdateDialog/Dialog'), 20)
 		TestObject modelLbl = findTestObject('CRDC/AILocators/DataSubmissions/Detail/MetadataUpload/ModelVersion-Lbl')

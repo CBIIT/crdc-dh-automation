@@ -36,6 +36,7 @@ class ManagePrograms extends TestRunner {
 	// Xpaths for addNewProgram result messages (must match Object Repository CRDC/AILocators/Programs/Detail)
 	private static final String XPATH_PROGRAM_ADDED_SUCCESS = "//*[contains(text(),'This program has been successfully added.')]"
 	private static final String XPATH_DUPLICATE_NAME_ERROR = "//*[contains(text(),'An organization with the same name already exists')]"
+	public static String autoProgramName
 
 	/** Returns true if element matching xpath appears within timeoutSeconds; false otherwise. No Katalon keyword logging. */
 	private static boolean waitForElementPresentByXpath(WebDriver driver, String xpath, int timeoutSeconds) {
@@ -357,7 +358,7 @@ class ManagePrograms extends TestRunner {
 
 	/**
 	 * Create a new program with no parameters: unique name "autoQA-Program-&lt;yyyyMMdd-HHmmss&gt;", abbreviation "autoQA-&lt;yyyyMMdd-HHmmss&gt;".
-	 * Optional fields (description, dataConcierge) left empty; Status is not set on Add. Caller must navigate to Manage Programs first.
+	 * Stores the name on autoProgramName so a later edit can use it. Optional fields (description, dataConcierge) left empty; Status is not set on Add. Caller must navigate to Manage Programs first.
 	 *
 	 * Usage: CustomKeywords.'utilities.ManagePrograms.addNewProgram'()
 	 */
@@ -365,6 +366,7 @@ class ManagePrograms extends TestRunner {
 	void addNewProgram() {
 		String ts = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
 		String name = "autoQA-Program-" + ts
+		autoProgramName = name
 		String abbreviation = "autoQA-" + ts
 		Map<String, Object> programData = new LinkedHashMap<>()
 		programData.put("name", name)
