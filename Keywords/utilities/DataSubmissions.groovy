@@ -86,8 +86,9 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
-	 * After create: filter the list by submission name (unique auto-test_* names), expect exactly one row,
-	 * open that submission, and store lastCreatedDataSubmissionId from the upload-activity URL.
+	 * After create: filter the list by submission name (unique auto-test_* names), wait until exactly one row
+	 * is showing (name filter is debounced; a fixed 2s delay can still see the unfiltered page), open that
+	 * submission, and store lastCreatedDataSubmissionId from the upload-activity URL.
 	 * @param submissionName Submission display name used in the Submission Name filter.
 	 */
 	@Keyword
@@ -101,13 +102,21 @@ class DataSubmissions extends TestRunner {
 		WebUIUtils.clickTab(filterPath)
 		WebUIUtils.clearTextfieldByOs(filterPath)
 		WebUI.sendKeys(findTestObject(filterPath), trimmed)
-		WebUI.delay(2)
+		DataSubmissionsList.waitForGenericTableReady(DriverFactory.getWebDriver(), 15)
 
-		List<WebElement> rows = Utils.getListWebElements('CRDC/AILocators/GenericTable/TableRow')
-		int rowCount = (rows == null) ? 0 : rows.size()
+		int rowCount = 0
+		long deadline = System.currentTimeMillis() + 15_000L
+		while (System.currentTimeMillis() < deadline) {
+			List<WebElement> rows = Utils.getListWebElements('CRDC/AILocators/GenericTable/TableRow')
+			rowCount = (rows == null) ? 0 : rows.size()
+			if (rowCount == 1) {
+				break
+			}
+			KeywordUtil.logInfo("captureAndLogDataSubmissionIdFromList: waiting for 1 filtered row '${trimmed}', found ${rowCount}")
+			WebUI.delay(1)
+		}
 		if (rowCount != 1) {
-			KeywordUtil.markFailed("captureAndLogDataSubmissionIdFromList: expected 1 list row after filtering by submission name '${trimmed}', found ${rowCount}.")
-			return
+			KeywordUtil.markFailedAndStop("captureAndLogDataSubmissionIdFromList: expected 1 list row after filtering by submission name '${trimmed}', found ${rowCount}.")
 		}
 
 		WebUIUtils.clickTab('CRDC/DataSubmissions/DataSubmissionName-Link')
