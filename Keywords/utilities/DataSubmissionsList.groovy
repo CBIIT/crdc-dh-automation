@@ -220,7 +220,7 @@ class DataSubmissionsList extends TestRunner {
 	 * During refetch with existing rows the UI keeps old generic-table-row nodes until swap; the suspense loader
 	 * (data-testid generic-table-suspense-loader) is the reliable in-flight signal.
 	 */
-	private static void waitForGenericTableReady(WebDriver driver, int timeoutSeconds) {
+	static void waitForGenericTableReady(WebDriver driver, int timeoutSeconds) {
 		JavascriptExecutor js = (JavascriptExecutor) driver
 		long deadline = System.currentTimeMillis() + (long) timeoutSeconds * 1000L
 		String snapshotScript =
