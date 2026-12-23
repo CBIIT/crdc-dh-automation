@@ -109,7 +109,9 @@ class WebUIUtils {
 
 	/**
 	 * Verify tooltip text that appears on hover (e.g. MUI Tooltip).
-	 * Hovers over the trigger element, finds the tooltip with role="tooltip", matches by substring, normalizes whitespace, and verifies.
+	 * Waits for the trigger to be visible, hovers, finds role=tooltip matching substringToFind, normalizes whitespace, and verifies.
+	 * Re-finds the trigger and retries the hover up to 3 times on StaleElementReferenceException
+	 * (Data View remount after tab click; same idea as clickTab).
 	 * @param triggerTo TestObject for the element to hover (e.g. tooltip span wrapper)
 	 * @param expectedText Full expected tooltip text (after whitespace normalization)
 	 * @param substringToFind Substring to identify the correct tooltip when multiple exist
@@ -117,20 +119,32 @@ class WebUIUtils {
 	@Keyword
 	static void verifyTooltipOnHover(TestObject triggerTo, String expectedText, String substringToFind) {
 		WebDriver driver = DriverFactory.getWebDriver()
-		WebElement trigger = WebUI.findWebElement(triggerTo, DEFAULT_TIMEOUT)
-		new Actions(driver).moveToElement(trigger).perform()
-		WebUI.delay(1)
-		List<WebElement> tooltips = driver.findElements(By.cssSelector("[role='tooltip']"))
-		WebElement match = tooltips.find { it.getText().contains(substringToFind) }
-		if (match == null) {
-			ValidationReport.addValidationReportItem(REPORT_SECTION, "Tooltip (hover)", expectedText, "(not found)", "Fail")
-			KeywordUtil.markFailed("Tooltip with expected text not found. Found: " + tooltips.collect { it.getText() })
-		} else {
-			String actualText = match.getText().replaceAll(/\s+/, ' ').trim()
-			String status = actualText.equals(expectedText) ? "Pass" : "Fail"
-			ValidationReport.addValidationReportItem(REPORT_SECTION, "Tooltip (hover)", expectedText, actualText, status)
-			if (status == "Fail") {
-				KeywordUtil.markFailed("verifyTooltipOnHover: expected '${expectedText}', actual '${actualText}'")
+		WebUI.waitForElementVisible(triggerTo, DEFAULT_TIMEOUT)
+		for (int i = 0; i < 3; i++) {
+			try {
+				WebElement trigger = WebUI.findWebElement(triggerTo, DEFAULT_TIMEOUT)
+				new Actions(driver).moveToElement(trigger).perform()
+				WebUI.delay(1)
+				List<WebElement> tooltips = driver.findElements(By.cssSelector("[role='tooltip']"))
+				WebElement match = tooltips.find { it.getText().contains(substringToFind) }
+				if (match == null) {
+					ValidationReport.addValidationReportItem(REPORT_SECTION, "Tooltip (hover)", expectedText, "(not found)", "Fail")
+					KeywordUtil.markFailed("Tooltip with expected text not found. Found: " + tooltips.collect { it.getText() })
+					return
+				}
+				String actualText = match.getText().replaceAll(/\s+/, ' ').trim()
+				String status = actualText.equals(expectedText) ? "Pass" : "Fail"
+				ValidationReport.addValidationReportItem(REPORT_SECTION, "Tooltip (hover)", expectedText, actualText, status)
+				if (status == "Fail") {
+					KeywordUtil.markFailed("verifyTooltipOnHover: expected '${expectedText}', actual '${actualText}'")
+				}
+				return
+			} catch (StaleElementReferenceException e) {
+				KeywordUtil.logInfo("verifyTooltipOnHover: StaleElementReferenceException. Retrying hover. Attempt: " + (i + 1))
+				if (i == 2) {
+					throw e
+				}
+				WebUI.delay(1)
 			}
 		}
 	}
