@@ -2829,6 +2829,40 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
+	 * With Full History open, Fail unless a history status label matches status (case-insensitive).
+	 * Use after verifyStatusBar when the case needs that status in the timeline (CRDCDH-563 In Revision).
+	 * Does not hover tooltips; call verifyFullHistoryStatusTooltips after this.
+	 *
+	 * @param status Label as on the status bar or history row (e.g. In Revision or IN REVISION)
+	 */
+	@Keyword
+	public static void verifyFullHistoryContainsStatus(String status) {
+		if (status == null || status.trim().isEmpty()) {
+			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: status is required.')
+			return
+		}
+		String needle = status.trim()
+		List<WebElement> statusEls = Utils.getListWebElements('CRDC/AILocators/SubmissionRequests/StatusBar/History-Item-Status')
+		if (statusEls == null || statusEls.isEmpty()) {
+			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: no history status elements found.')
+			return
+		}
+		List<String> labels = []
+		for (WebElement statusEl : statusEls) {
+			String display = statusEl.getText()?.trim()
+			if (display) {
+				labels.add(display)
+			}
+		}
+		boolean found = labels.any { it.equalsIgnoreCase(needle) }
+		if (!found) {
+			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: missing ' + needle + '; history=' + labels)
+			return
+		}
+		KeywordUtil.logInfo('verifyFullHistoryContainsStatus: found ' + needle + ' in ' + labels)
+	}
+
+	/**
 	 * With Full History open, hover each history row status label and verify the MUI tooltip text.
 	 * Expected copy matches crdc-datahub-ui QuestionnaireTooltips STATUS_DESCRIPTIONS (built-in map when
 	 * expectedByStatus is null or empty). History labels are uppercase in the UI; they are mapped to status keys

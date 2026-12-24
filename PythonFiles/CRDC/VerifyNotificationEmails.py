@@ -17,8 +17,10 @@ How a row is judged
    To header only (not Cc or Bcc). Bcc rows search the mailbox whose token
    profile email matches Expected recipient, and require the recipient not in
    To or Cc. Cc rows search that same mailbox and require the recipient in Cc
-   and not in To. MustNot rows Pass when that subject + Name is absent from the
-   To: inbox. MustNotBcc rows Pass when it is absent from the matching BCC inbox.
+   and not in To. MustNot rows Pass when a successful search finds that subject
+   + Name absent from the To: inbox. MustNotBcc rows Pass when it is absent from
+   the matching BCC inbox. A Gmail HttpError (quota after retries, 500, 403, …)
+   Fails the row; it is not treated as absent mail.
 4. Write Pass or Fail into the Result column once. Run this after the
    UI tests when mail should already be in the inbox. A later re-run retries only
    blank and Fail rows; Pass and Skip are left unchanged. Rows with a blank
@@ -583,29 +585,29 @@ def judge_search_rows(service, items, sheet, name_in_body_map):
 
 	service is already authorized for the mailbox that should contain these rows
 	(To: inbox for To rows, matching Fedlead/DCP/Admin inbox for Bcc and Cc rows).
+	HttpError Fails the row (quota after retries, 500, permissions, …). MustNot
+	invert (absent mail = Pass) runs only after a successful search.
 	"""
 	failures = 0
 	for item in items:
 		kind = item["kind"]
-		rate_limited = False
-		miss = None
 		try:
 			actual, miss, _body = find_message(
 				service, item["subject"], item["name"], item["env"], item["recipient"],
 				name_in_body_map, item["body_contains"], kind)
 		except HttpError as error:
 			print("Gmail API error for row %s: %s" % (item["idx"], error))
-			actual = None
-			miss = None
-			rate_limited = is_rate_limit(error)
+			sheet.cell(item["idx"], COL_RESULT).value = "Fail"
+			if is_rate_limit(error):
+				print("Fail row %s | Gmail rate limit after retries" % item["idx"])
+			else:
+				print("Fail row %s | Gmail API %s" % (item["idx"], error))
+			failures += 1
+			continue
 		kind_cf = (kind or "To").casefold()
 		must_not = kind_cf in ("mustnot", "mustnotbcc")
 		if must_not:
-			if rate_limited:
-				sheet.cell(item["idx"], COL_RESULT).value = "Fail"
-				print("Fail row %s | Gmail rate limit after retries" % item["idx"])
-				failures += 1
-			elif actual:
+			if actual:
 				sheet.cell(item["idx"], COL_RESULT).value = "Fail"
 				print("Fail row %s | %s" % (item["idx"], fail_detail(item, None)))
 				failures += 1
@@ -631,10 +633,7 @@ def judge_search_rows(service, items, sheet, name_in_body_map):
 					item["idx"], item["name"], label, item["recipient"], actual))
 		else:
 			sheet.cell(item["idx"], COL_RESULT).value = "Fail"
-			if rate_limited:
-				print("Fail row %s | Gmail rate limit after retries" % item["idx"])
-			else:
-				print("Fail row %s | %s" % (item["idx"], fail_detail(item, miss)))
+			print("Fail row %s | %s" % (item["idx"], fail_detail(item, miss)))
 			failures += 1
 	return failures
 

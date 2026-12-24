@@ -40,6 +40,7 @@ CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('IN REVISION')
 
 // Step 2b: Full History In Revision tooltip (CRDCDH-563) and Download PDF.
 CustomKeywords.'utilities.SubmissionRequest.openFullHistoryDialog'()
+CustomKeywords.'utilities.SubmissionRequest.verifyFullHistoryContainsStatus'('In Revision')
 CustomKeywords.'utilities.SubmissionRequest.verifyFullHistoryStatusTooltips'()
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn')
 CustomKeywords.'utilities.SubmissionRequest.downloadSubmissionRequestPdf'(60)

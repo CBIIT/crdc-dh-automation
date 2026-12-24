@@ -8,7 +8,7 @@ This is a **two-step pipeline**. Katalon only drives the UI and writes expected 
 
 `InputFiles/CRDC/PBACPermissions.xlsx` → sheet **Permissions**, the email-notification rows (`Submission Request Emails`, `Data Submission Emails`, and Miscellaneous Request Access / Account Disabled). Katalon sees it as Data File `CRDC/Pbac/Permissions`.
 
-Catalog columns on those rows: **Trigger**, **Expected email subject**, **Name in body**, **Expected body contains**. Other permission rows leave them blank. Recipient is not on this sheet; each `logEmails` call passes `toRole` (To:), each `logBccEmails` call passes `bccRole` (Bcc), and each `logCcEmails` call passes `ccRole` (Cc). `logEmailsMustNotArrive` / `logBccEmailsMustNotArrive` use the same catalog subject lookup with Recipient kind **MustNot** / **MustNotBcc** (Gmail judge Passes when that mail is absent).
+Catalog columns on those rows: **Trigger**, **Expected email subject**, **Name in body**, **Expected body contains**. Other permission rows leave them blank. Recipient is not on this sheet; each `logEmails` call passes `toRole` (To:), each `logBccEmails` call passes `bccRole` (Bcc), and each `logCcEmails` call passes `ccRole` (Cc). `logEmailsMustNotArrive` / `logBccEmailsMustNotArrive` use the same catalog subject lookup with Recipient kind **MustNot** / **MustNotBcc** (Gmail judge Passes when a successful search finds that mail absent; API errors Fail).
 
 One PBAC checkbox that sends more than one template packs Triggers, subjects, and body snippets with ` | ` (same token count). `logEmails` matches one token and uses the subject and body snippet at the same index. Every logged Trigger has a unique **Expected body contains** snippet. Other permission rows leave the email columns blank; a blank snippet means Verify does not require extra body text (Name-in-body still applies).
 
@@ -436,7 +436,7 @@ For each of **today’s** checklist rows that are still blank or Fail it:
 
 Writes **Pass** or **Fail**. Re-run retries Fail/blank only; Pass/Skip stay. Console on Pass includes the To:, Bcc inbox, or Cc inbox address, and the body snippet when that checklist cell is non-blank. Fail text names the check that missed (To, Cc, Name, subject, or body snippet). A blank Environment cell Fails without searching Gmail. A missing BCC token file Fails Bcc and Cc rows (does not skip them). Logged Triggers always have a snippet; a blank **Expected body contains** cell on other rows means Verify does not require extra body text.
 
-If Gmail returns 403/429 `rateLimitExceeded`, Verify waits 60 seconds and retries the same call (up to 5 attempts). A full To+Bcc run can take several minutes. A row only Fails as **Gmail rate limit** after those retries are exhausted; the first quota error is not treated as missing mail.
+If Gmail returns 403/429 `rateLimitExceeded`, Verify waits 60 seconds and retries the same call (up to 5 attempts). A full To+Bcc run can take several minutes. A row only Fails as **Gmail rate limit** after those retries are exhausted; the first quota error is not treated as missing mail. Any other Gmail `HttpError` (500, insufficient-permissions 403, and exhausted quota) Fails the row. **MustNot** / **MustNotBcc** invert (absent = Pass) only after a successful search; an API error is not treated as absent mail.
 
 ## 32. How you run it
 
