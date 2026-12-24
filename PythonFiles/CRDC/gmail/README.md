@@ -8,7 +8,7 @@ This is a **two-step pipeline**. Katalon only drives the UI and writes expected 
 
 `InputFiles/CRDC/PBACPermissions.xlsx` → sheet **Permissions**, the email-notification rows (`Submission Request Emails`, `Data Submission Emails`, and Miscellaneous Request Access / Account Disabled). Katalon sees it as Data File `CRDC/Pbac/Permissions`.
 
-Catalog columns on those rows: **Trigger**, **Expected email subject**, **Name in body**, **Expected body contains**. Other permission rows leave them blank. Recipient is not on this sheet; each `logEmails` call passes `toRole` (To:), each `logBccEmails` call passes `bccRole` (Bcc), and each `logCcEmails` call passes `ccRole` (Cc).
+Catalog columns on those rows: **Trigger**, **Expected email subject**, **Name in body**, **Expected body contains**. Other permission rows leave them blank. Recipient is not on this sheet; each `logEmails` call passes `toRole` (To:), each `logBccEmails` call passes `bccRole` (Bcc), and each `logCcEmails` call passes `ccRole` (Cc). `logEmailsMustNotArrive` / `logBccEmailsMustNotArrive` use the same catalog subject lookup with Recipient kind **MustNot** / **MustNotBcc** (Gmail judge Passes when that mail is absent).
 
 One PBAC checkbox that sends more than one template packs Triggers, subjects, and body snippets with ` | ` (same token count). `logEmails` matches one token and uses the subject and body snippet at the same index. Every logged Trigger has a unique **Expected body contains** snippet. Other permission rows leave the email columns blank; a blank snippet means Verify does not require extra body text (Name-in-body still applies).
 
@@ -251,20 +251,20 @@ Then:
 
 Approve is logged before Reopen so a missing Reopen button still leaves the approve checklist rows. To is the Submitter for both. Approve and Reopen are separate PBAC checkboxes; this case logs both. Inquire Resume does not send the reopen mail. Submit mail is not logged here.
 
-## 15. TC12 — Fedlead inquires on an SR
+## 15. TC05 — Fedlead Return request to user (inquire mail must not arrive)
 
-TC01 steps 1–3 as Submitter → `Login.switchUser('Fedlead')` → `SubmissionRequest.inquireSubmissionRequest(studyName)` (Request Additional Information, comment, Confirm to move to Inquired).
+TC01 steps 1–3 as Submitter → `Login.switchUser('Fedlead')` → `SubmissionRequest.inquireSubmissionRequest(studyName)` (CRDCDH-4007 confirm-only Return request to user).
 
 Only then:
 
-`logEmails('SR Inquire', 'Fedlead', srId, studyName, 'Submitter')`
+`logEmailsMustNotArrive('SR Inquire', 'Fedlead', srId, studyName, 'Submitter')`
 
-`logBccEmails('SR Inquire', 'Fedlead', srId, studyName, 'FedleadBcc')`
+`logBccEmailsMustNotArrive('SR Inquire', 'Fedlead', srId, studyName, 'FedleadBcc')`
 
-`logBccEmails('SR Inquire', 'Fedlead', srId, studyName, 'DcpBcc')`
-`logBccEmails('SR Inquire', 'Fedlead', srId, studyName, 'AdminBcc')`
+`logBccEmailsMustNotArrive('SR Inquire', 'Fedlead', srId, studyName, 'DcpBcc')`
+`logBccEmailsMustNotArrive('SR Inquire', 'Fedlead', srId, studyName, 'AdminBcc')`
 
-To is the Submitter. Same BCC rule as TC10. Submit mail is not logged here.
+Recipient kind is **MustNot** (To mailbox) and **MustNotBcc** (Fedlead/DCP/Admin inboxes). Verify Passes when `CRDC Submission Request: Additional Information Needed` plus the unique study Name is **absent**. Catalog still has the SR Inquire token for subject lookup. Submit mail is not logged here.
 
 ## 16. TC13 — Conditional approve (data model) and clear pending
 
@@ -348,9 +348,9 @@ Same as TC10: User creates and submits, Fedlead rejects. `logEmails('SR Reject',
 
 Same as TC11 with User as applicant. Both `SR Approve` and `SR Reopen` use `toRole 'User'`. Actor stays Fedlead. Same `logBccEmails` after each.
 
-## 23. TC20 — Fedlead inquires on a User-owned SR
+## 23. TC13 — Fedlead Return request to user on a User-owned SR
 
-Same as TC12 with User as applicant. `logEmails('SR Inquire', 'Fedlead', srId, studyName, 'User')` then `logBccEmails` FedleadBcc, DcpBcc, and AdminBcc.
+Same as TC05 with User as applicant. `logEmailsMustNotArrive('SR Inquire', 'Fedlead', srId, studyName, 'User')` then `logBccEmailsMustNotArrive` FedleadBcc, DcpBcc, and AdminBcc.
 
 ## 24. TC21 — Conditional approve (data model) and clear pending, User-owned
 

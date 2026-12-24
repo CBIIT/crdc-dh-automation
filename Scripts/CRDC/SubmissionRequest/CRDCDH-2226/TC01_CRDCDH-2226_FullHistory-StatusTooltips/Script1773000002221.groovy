@@ -27,11 +27,16 @@ CustomKeywords.'utilities.SubmissionRequest.openFullHistoryDialog'()
 // Verifies: each known status in the timeline shows STATUS_DESCRIPTIONS text from the product.
 CustomKeywords.'utilities.SubmissionRequest.verifyFullHistoryStatusTooltips'()
 
-// --- Step 4: Rejected SR — same Full History tooltip coverage (includes Rejected status in timeline) ---
+// --- Step 3b: Download PDF from the Approved review/form page (CRDCDH-563) ---
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn')
+CustomKeywords.'utilities.SubmissionRequest.downloadSubmissionRequestPdf'(60)
+
+// --- Step 4: Rejected SR — same Full History tooltip coverage (includes Rejected status in timeline) ---
 CustomKeywords.'utilities.SubmissionRequestList.openFirstSubmissionRequestByStatus'('Rejected', 'view')
 CustomKeywords.'utilities.SubmissionRequest.openFullHistoryDialog'()
 CustomKeywords.'utilities.SubmissionRequest.verifyFullHistoryStatusTooltips'()
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn')
+CustomKeywords.'utilities.SubmissionRequest.downloadSubmissionRequestPdf'(60)
 
 CustomKeywords.'utilities.ValidationReport.generateValidationReport'()
 WebUI.closeBrowser()

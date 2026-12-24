@@ -1,7 +1,8 @@
 /*
  * CRDCDH-3948 TC03 — Submission Request status: In Revision (after Fed Lead return-to-user).
- * Submitter submit → Fed Lead Return request to user (CRDCDH-4007 confirm-only modal) →
- * Submitter reopens form; Save rules; save keeps IN REVISION.
+ * Submitter submit → Fed Lead Cancel then Confirm Return request to user (CRDCDH-4007) →
+ * Fed Lead INQUIRED → Submitter reopens form; Full History In Revision tooltip; Download PDF;
+ * Save rules; save keeps IN REVISION.
  * May fail on Hub envs without FE CRDCDH-4010 (old inquire comment dialog).
  */
 import static com.kms.katalon.core.testobject.ObjectRepository.findTestObject
@@ -22,14 +23,24 @@ String studyName = SubmissionRequest.lastEnteredStudyTitle
 CustomKeywords.'utilities.WebUIUtils.waitUntilEnabledOrStop'(findTestObject('CRDC/SubmissionRequest/Submit-Btn'), 30, 'SR Submit')
 CustomKeywords.'utilities.SubmissionRequest.clickSubmitButton'()
 
-// Step 1: Fed Lead returns request to user — SR moves to In Revision (CRDCDH-4007 modal).
+// Step 1: Fed Lead opens Return request to user, Cancel (status stays Submitted/In Review), then Confirm.
 CustomKeywords.'utilities.Login.switchUser'('Fedlead')
+CustomKeywords.'utilities.SubmissionRequest.openReturnRequestToUserDialog'(studyName)
+CustomKeywords.'utilities.SubmissionRequest.cancelReturnRequestToUserDialog'()
+CustomKeywords.'utilities.SubmissionRequest.verifyStatusBarOneOf'(['SUBMITTED', 'IN REVIEW'])
 CustomKeywords.'utilities.SubmissionRequest.inquireSubmissionRequest'(studyName)
+CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('INQUIRED')
 
 // Step 2: Submitter reopens form from list — verify status bar IN REVISION.
 CustomKeywords.'utilities.Login.switchUser'('Submitter')
 CustomKeywords.'utilities.SubmissionRequest.openSubmissionRequestFormForStudy'(studyName)
 CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('IN REVISION')
+
+// Step 2b: Full History In Revision tooltip (CRDCDH-563) and Download PDF.
+CustomKeywords.'utilities.SubmissionRequest.openFullHistoryDialog'()
+CustomKeywords.'utilities.SubmissionRequest.verifyFullHistoryStatusTooltips'()
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn')
+CustomKeywords.'utilities.SubmissionRequest.downloadSubmissionRequestPdf'(60)
 
 // Step 3: No new edits — verify Save disabled and tooltip.
 CustomKeywords.'utilities.WebUIUtils.waitUntilStableForButtonEnabledOrDisabled'('CRDC/AILocators/SubmissionRequests/Form/Navigation/Save-Btn', 'disabled', 30)

@@ -2047,6 +2047,38 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
+	 * Download the current Submission Request as PDF (sidebar Download PDF) and wait under project Downloads.
+	 * Fails if the export-error snackbar appears or no CRDCSubmissionPortal-Request-*.pdf is ready.
+	 *
+	 * @param timeoutSeconds Max wait for the downloaded .pdf file
+	 * @return Absolute path to the downloaded file
+	 */
+	@Keyword
+	public static String downloadSubmissionRequestPdf(int timeoutSeconds = 60) {
+		Utils.clearProjectDownloadsFolder()
+		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn')
+		TestObject snackbarTo = findTestObject(NOTISTACK_SNACKBAR_LOC)
+		boolean errorToast = WebUI.waitForElementVisible(snackbarTo, 3, FailureHandling.OPTIONAL)
+		if (errorToast) {
+			String snackText = ""
+			try {
+				snackText = WebUI.getText(snackbarTo) ?: ""
+			} catch (Exception ignored) {
+				snackText = ""
+			}
+			if (snackText.toLowerCase().contains("error occurred while exporting")) {
+				KeywordUtil.markFailed("downloadSubmissionRequestPdf: export error snackbar: " + snackText)
+				return null
+			}
+		}
+		String path = Utils.waitForFileInProjectDownloadsByPrefix('CRDCSubmissionPortal-Request-', '.pdf', timeoutSeconds)
+		if (path == null || path.trim().isEmpty()) {
+			KeywordUtil.markFailed('downloadSubmissionRequestPdf: no exported PDF under Downloads')
+		}
+		return path
+	}
+
+	/**
 	 * Import a Submission Request Excel file via Import Form dialog (upload + confirm).
 	 *
 	 * @param absolutePath Path to .xlsx (typically from exportSubmissionRequestFormExcel)
@@ -2080,7 +2112,8 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	 *
 	 * @param studyName Study title or search string for the Study filter (minimum 3 characters)
 	 * @param listStatus Optional status filter label (e.g. Rejected, Approved). Required when the SR is not in the
-	 *        list default status set (New, In Progress, Submitted, In Review, Inquired only).
+	 *        list default status set (New, In Progress, Submitted, In Review, Inquired, In Revision, Reopened for
+	 *        Submitter; Submitted, In Review, Inquired, In Revision, Reopened for Fed Lead).
 	 */
 	@Keyword
 	public static void openSubmissionRequestFormForStudy(String studyName, String listStatus = null) {
@@ -2227,11 +2260,24 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	 */
 	@Keyword
 	public static void inquireSubmissionRequest(String studyName, String inquireComment = DEFAULT_INQUIRE_COMMENT) {
-		if (openSubmissionRequestReview(studyName, "inquireSubmissionRequest") == null) {
+		if (!openReturnRequestToUserDialog(studyName, inquireComment)) {
 			return
 		}
+		confirmReturnRequestToUserDialog()
+	}
+
+	/**
+	 * Fed Lead: list filter by study, open Review, click Return request to user, and wait for the
+	 * CRDCDH-4007 confirm-only modal (title, body, no review comment). Does not Confirm or Cancel.
+	 * @return true when the dialog is showing
+	 */
+	@Keyword
+	public static boolean openReturnRequestToUserDialog(String studyName, String inquireComment = DEFAULT_INQUIRE_COMMENT) {
+		if (openSubmissionRequestReview(studyName, "openReturnRequestToUserDialog") == null) {
+			return false
+		}
 		if (inquireComment != null && !inquireComment.trim().isEmpty() && inquireComment.trim() != DEFAULT_INQUIRE_COMMENT) {
-			KeywordUtil.logInfo("inquireSubmissionRequest: ignoring inquireComment after CRDCDH-4007 (confirm-only modal).")
+			KeywordUtil.logInfo("openReturnRequestToUserDialog: ignoring inquireComment after CRDCDH-4007 (confirm-only modal).")
 		}
 		WebUIUtils.clickTab(SR_FORM_BASE + "/Navigation/Inquire-Btn")
 		WebUI.waitForElementVisible(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
@@ -2241,14 +2287,56 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 				findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/ReviewComment-TxtBx"),
 				5, FailureHandling.OPTIONAL)
 		if (!commentGone) {
-			KeywordUtil.markFailedAndStop("inquireSubmissionRequest: review comment field is still present (CRDCDH-4007 confirm-only modal).")
-			return
+			KeywordUtil.markFailedAndStop("openReturnRequestToUserDialog: review comment field is still present (CRDCDH-4007 confirm-only modal).")
+			return false
 		}
+		KeywordUtil.logInfo("openReturnRequestToUserDialog: Return request to user dialog is open.")
+		return true
+	}
+
+	/**
+	 * Click Cancel on the open CRDCDH-4007 Return request to user dialog and wait for it to close.
+	 * Reuses review-form-dialog-cancel-button (same control as Approve/Reject).
+	 */
+	@Keyword
+	public static void cancelReturnRequestToUserDialog() {
+		WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/SubmissionRequests/RejectDialog/Cancel-Btn'), 10)
+		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/RejectDialog/Cancel-Btn')
+		WebUI.waitForElementNotPresent(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
+		KeywordUtil.logInfo("cancelReturnRequestToUserDialog: dialog closed.")
+	}
+
+	/**
+	 * Click Confirm on the open CRDCDH-4007 Return request to user dialog and wait for it to close.
+	 */
+	@Keyword
+	public static void confirmReturnRequestToUserDialog() {
 		WebUI.waitForElementClickable(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn"), 10)
 		WebUIUtils.clickTab("CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn")
 		WebUI.waitForElementNotPresent(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
 		WebUI.delay(2)
-		KeywordUtil.logInfo("inquireSubmissionRequest: Return request to user confirmed (CRDCDH-4007).")
+		KeywordUtil.logInfo("confirmReturnRequestToUserDialog: Return request to user confirmed (CRDCDH-4007).")
+	}
+
+	/**
+	 * Status bar must match one of the allowed labels (case-insensitive), e.g. SUBMITTED or IN REVIEW.
+	 */
+	@Keyword
+	public static void verifyStatusBarOneOf(List<String> allowedStatuses) {
+		if (allowedStatuses == null || allowedStatuses.isEmpty()) {
+			KeywordUtil.markFailed("verifyStatusBarOneOf: allowedStatuses is required.")
+			return
+		}
+		List<String> allowed = allowedStatuses.collect { it?.toString()?.trim()?.toUpperCase() }.findAll { it }
+		WebUI.delay(2)
+		TestObject statusTo = findTestObject('CRDC/SubmissionRequest/Status-Bar/StatusBar-Stutus')
+		WebUI.waitForElementPresent(statusTo, 10)
+		String actualStatus = WebUI.getText(statusTo)?.trim()?.toUpperCase() ?: ""
+		if (!allowed.contains(actualStatus)) {
+			KeywordUtil.markFailed("Status bar '" + actualStatus + "' was not one of " + allowed)
+			return
+		}
+		KeywordUtil.logInfo("verifyStatusBarOneOf: actual=" + actualStatus)
 	}
 
 	/**
@@ -2707,6 +2795,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 		'Reopened': 'The approved request form was reopened for editing.',
 		'Rejected': 'The request form was reviewed and rejected.',
 		'Inquired': 'Additional information or clarification was requested from the submitter.',
+		'In Revision': 'The request form was reopened for additional information from the submitter.',
 		'Canceled': 'The request form was manually canceled and is no longer active.',
 		'Deleted': 'The request form was automatically deleted by the system due to inactivity and is no longer active.'
 	]

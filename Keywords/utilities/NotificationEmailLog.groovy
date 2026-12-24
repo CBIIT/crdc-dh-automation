@@ -28,8 +28,9 @@ import internal.GlobalVariable
 /**
  * Append-only Excel checklist for email-notification helper tests.
  * logEmails, logBccEmails, and logCcEmails do not open inboxes.
- * verifyNotificationEmails runs the Gmail judge. verifyNotificationEmailsWithGitParity
- * runs Gmail then Git content parity in one process.
+ * logEmailsMustNotArrive / logBccEmailsMustNotArrive write MustNot / MustNotBcc rows
+ * (CRDCDH-4007 inquire mail must not be sent). verifyNotificationEmails runs the Gmail
+ * judge. verifyNotificationEmailsWithGitParity runs Gmail then Git content parity in one process.
  */
 class NotificationEmailLog {
 
@@ -56,6 +57,9 @@ class NotificationEmailLog {
 	private static final String RECIPIENT_KIND_TO = "To"
 	private static final String RECIPIENT_KIND_BCC = "Bcc"
 	private static final String RECIPIENT_KIND_CC = "Cc"
+	private static final String RECIPIENT_KIND_MUST_NOT = "MustNot"
+	private static final String RECIPIENT_KIND_MUST_NOT_BCC = "MustNotBcc"
+	private static final String MUST_NOT_ARRIVE_NOTE = "Mail must not arrive (CRDCDH-4007). " + ENV_PREFIX_NOTE
 
 	/**
 	 * Append one checklist row. Result is always left blank.
@@ -157,6 +161,35 @@ class NotificationEmailLog {
 		}
 		String timestamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date())
 		appendFromCatalog(trigger, timestamp, actor, id, name, ccRole.trim(), RECIPIENT_KIND_CC)
+	}
+
+	/**
+	 * After a UI action that must not send mail, write one To-mailbox checklist row.
+	 * Verify Passes when that subject + Name is absent from the To: inbox.
+	 */
+	@Keyword
+	static void logEmailsMustNotArrive(String trigger, String actor, String id, String name, String toRole) {
+		if (!toRole?.toString()?.trim()) {
+			KeywordUtil.markFailedAndStop("logEmailsMustNotArrive requires toRole")
+			return
+		}
+		String timestamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date())
+		appendFromCatalog(trigger, timestamp, actor, id, name, toRole.trim(), RECIPIENT_KIND_MUST_NOT)
+	}
+
+	/**
+	 * After a UI action that must not send mail, write one Bcc-mailbox checklist row.
+	 * Same catalog lookup as logBccEmails. Verify Passes when that subject + Name is
+	 * absent from the Fedlead/DCP/Admin BCC inbox.
+	 */
+	@Keyword
+	static void logBccEmailsMustNotArrive(String trigger, String actor, String id, String name, String bccRole) {
+		if (!bccRole?.toString()?.trim()) {
+			KeywordUtil.markFailedAndStop("logBccEmailsMustNotArrive requires bccRole")
+			return
+		}
+		String timestamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date())
+		appendFromCatalog(trigger, timestamp, actor, id, name, bccRole.trim(), RECIPIENT_KIND_MUST_NOT_BCC)
 	}
 
 	/**
@@ -289,11 +322,19 @@ class NotificationEmailLog {
 				logPrefix = "logBccEmails "
 			} else if (recipientKind == RECIPIENT_KIND_CC) {
 				logPrefix = "logCcEmails "
+			} else if (recipientKind == RECIPIENT_KIND_MUST_NOT) {
+				logPrefix = "logEmailsMustNotArrive "
+			} else if (recipientKind == RECIPIENT_KIND_MUST_NOT_BCC) {
+				logPrefix = "logBccEmailsMustNotArrive "
+			}
+			String notes = ENV_PREFIX_NOTE
+			if (recipientKind == RECIPIENT_KIND_MUST_NOT || recipientKind == RECIPIENT_KIND_MUST_NOT_BCC) {
+				notes = MUST_NOT_ARRIVE_NOTE
 			}
 			KeywordUtil.logInfo(logPrefix + trigger
 				+ " expected body contains: " + (bodySnippet ? bodySnippet : "(blank)"))
 			appendRow(timestamp, actor, trigger, entityType, id, name, subjects[tokenIndex], expectedRecipient,
-				ENV_PREFIX_NOTE, bodySnippet, recipientKind)
+				notes, bodySnippet, recipientKind)
 		}
 		if (!found) {
 			KeywordUtil.markFailed("Permissions catalog has no email row for Trigger " + trigger)
@@ -331,10 +372,10 @@ class NotificationEmailLog {
 	 * Resolve Expected recipient from role and Recipient kind (To, Bcc, or Cc).
 	 */
 	private static String expectedRecipientForKind(String role, String recipientKind) {
-		if (recipientKind == RECIPIENT_KIND_TO) {
+		if (recipientKind == RECIPIENT_KIND_TO || recipientKind == RECIPIENT_KIND_MUST_NOT) {
 			return emailForRole(role)
 		}
-		if (recipientKind == RECIPIENT_KIND_BCC) {
+		if (recipientKind == RECIPIENT_KIND_BCC || recipientKind == RECIPIENT_KIND_MUST_NOT_BCC) {
 			return emailForBccRole(role)
 		}
 		if (recipientKind == RECIPIENT_KIND_CC) {
