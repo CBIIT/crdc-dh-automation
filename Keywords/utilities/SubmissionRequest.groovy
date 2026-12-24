@@ -2301,12 +2301,12 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 
 	/**
 	 * Click Cancel on the open CRDCDH-4007 Return request to user dialog and wait for it to close.
-	 * Reuses review-form-dialog-cancel-button (same control as Approve/Reject).
+	 * That modal is GenericDialog (Cancel/Confirm by label), not ReviewFormDialog.
 	 */
 	@Keyword
 	public static void cancelReturnRequestToUserDialog() {
-		WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/SubmissionRequests/RejectDialog/Cancel-Btn'), 10)
-		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/RejectDialog/Cancel-Btn')
+		WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/SubmissionRequests/InquireDialog/Cancel-Btn'), 10)
+		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/InquireDialog/Cancel-Btn')
 		WebUI.waitForElementNotPresent(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
 		KeywordUtil.logInfo("cancelReturnRequestToUserDialog: dialog closed.")
 	}
