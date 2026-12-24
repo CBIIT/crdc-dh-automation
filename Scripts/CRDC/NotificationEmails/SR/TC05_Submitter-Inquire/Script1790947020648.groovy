@@ -4,8 +4,8 @@ import utilities.SubmissionRequest
 
 /*
  * Helper (not an inbox assertion): Submitter submits one SR, switches to Fedlead,
- * Fedlead Inquires it, then logEmails('SR Inquire') appends the expected-email row
- * to OutputFiles/NotificationEmail_Checklist.xlsx.
+ * Fedlead Return request to user (CRDCDH-4007), then logEmailsMustNotArrive('SR Inquire')
+ * appends MustNot / MustNotBcc rows to OutputFiles/NotificationEmail_Checklist.xlsx.
  */
 WebUI.closeBrowser()
 
@@ -25,9 +25,9 @@ CustomKeywords.'utilities.SubmissionRequest.clickSubmitButton'()
 CustomKeywords.'utilities.Login.switchUser'('Fedlead')
 CustomKeywords.'utilities.SubmissionRequest.inquireSubmissionRequest'(studyName)
 
-CustomKeywords.'utilities.NotificationEmailLog.logEmails'('SR Inquire', 'Fedlead', srId, studyName, 'Submitter')
-CustomKeywords.'utilities.NotificationEmailLog.logBccEmails'('SR Inquire', 'Fedlead', srId, studyName, 'FedleadBcc')
-CustomKeywords.'utilities.NotificationEmailLog.logBccEmails'('SR Inquire', 'Fedlead', srId, studyName, 'DcpBcc')
-CustomKeywords.'utilities.NotificationEmailLog.logBccEmails'('SR Inquire', 'Fedlead', srId, studyName, 'AdminBcc')
+CustomKeywords.'utilities.NotificationEmailLog.logEmailsMustNotArrive'('SR Inquire', 'Fedlead', srId, studyName, 'Submitter')
+CustomKeywords.'utilities.NotificationEmailLog.logBccEmailsMustNotArrive'('SR Inquire', 'Fedlead', srId, studyName, 'FedleadBcc')
+CustomKeywords.'utilities.NotificationEmailLog.logBccEmailsMustNotArrive'('SR Inquire', 'Fedlead', srId, studyName, 'DcpBcc')
+CustomKeywords.'utilities.NotificationEmailLog.logBccEmailsMustNotArrive'('SR Inquire', 'Fedlead', srId, studyName, 'AdminBcc')
 
 WebUI.closeBrowser()
