@@ -29,6 +29,8 @@ CustomKeywords.'utilities.SubmissionRequest.openReturnRequestToUserDialog'(study
 CustomKeywords.'utilities.SubmissionRequest.cancelReturnRequestToUserDialog'()
 CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('IN REVIEW')
 CustomKeywords.'utilities.SubmissionRequest.inquireSubmissionRequest'(studyName)
+// Confirm sends Fed Lead to the list; reopen View to read the form status bar.
+CustomKeywords.'utilities.SubmissionRequest.openSubmissionRequestFormForStudy'(studyName)
 CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('INQUIRED')
 
 // Step 2: Submitter reopens form from list — verify status bar IN REVISION.
