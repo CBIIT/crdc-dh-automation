@@ -17,7 +17,10 @@ How a row is judged
    To header only (not Cc or Bcc). Bcc rows search the mailbox whose token
    profile email matches Expected recipient, and require the recipient not in
    To or Cc. Cc rows search that same mailbox and require the recipient in Cc
-   and not in To.
+   and not in To. MustNot rows Pass when a successful search finds that subject
+   + Name absent from the To: inbox. MustNotBcc rows Pass when it is absent from
+   the matching BCC inbox. A Gmail HttpError (quota after retries, 500, 403, …)
+   Fails the row; it is not treated as absent mail.
 4. Write Pass or Fail into the Result column once. Run this after the
    UI tests when mail should already be in the inbox. A later re-run retries only
    blank and Fail rows; Pass and Skip are left unchanged. Rows with a blank
@@ -308,7 +311,8 @@ def find_message(service, expected_subject, name, env, recipient, name_in_body_m
 	says so, and body_contains when that checklist cell is non-blank. To rows
 	require Expected recipient in the To header. Bcc rows require the message in
 	this mailbox and the recipient not in To or Cc. Cc rows require the recipient
-	in Cc and not in To.
+	in Cc and not in To. MustNot / MustNotBcc rows count as present on subject
+	match plus Name when the catalog requires it (the judge inverts Pass/Fail).
 
 	reason is no_mail, subject, name, body, to, bcc_in_headers, cc, or cc_in_to.
 	After a subject match, later misses replace earlier ones so Fail text names
@@ -320,7 +324,9 @@ def find_message(service, expected_subject, name, env, recipient, name_in_body_m
 	))
 	kind = (recipient_kind or "To").casefold()
 	messages = result.get("messages") or []
-	if not messages and need_name:
+	# MustNot presence is this row's subject + Name. Do not fall back to subject-only
+	# (that would Fail MustNot when a different study's same-subject mail exists).
+	if not messages and need_name and kind not in ("mustnot", "mustnotbcc"):
 		result = gmail_execute(service.users().messages().list(
 			userId="me", q=gmail_query(expected_subject, env), maxResults=20
 		))
@@ -335,6 +341,11 @@ def find_message(service, expected_subject, name, env, recipient, name_in_body_m
 		if not subject_matches(expected_subject, actual_subject, env):
 			continue
 		text = body_text(full.get("payload") or {})
+		if kind in ("mustnot", "mustnotbcc"):
+			if need_name and name not in text:
+				best_reason = "name"
+				continue
+			return actual_subject, None, text
 		if requires_name_in_body(expected_subject, name_in_body_map) and name and name not in text:
 			best_reason = "name"
 			continue
@@ -462,6 +473,9 @@ def fail_detail(item, reason):
 		return "missing %r in body" % item["body_contains"]
 	if reason == "bcc_in_headers":
 		return "Bcc address %r is in To or Cc" % item["recipient"]
+	if kind in ("mustnot", "mustnotbcc"):
+		label = "Bcc" if kind == "mustnotbcc" else "To"
+		return "mail arrived in %s inbox %r with subject containing %r" % (label, item["recipient"], prefixed)
 	if kind in ("bcc", "cc"):
 		label = "Bcc" if kind == "bcc" else "Cc"
 		return "no mail in %s inbox %r with subject containing %r" % (label, item["recipient"], prefixed)
@@ -571,24 +585,40 @@ def judge_search_rows(service, items, sheet, name_in_body_map):
 
 	service is already authorized for the mailbox that should contain these rows
 	(To: inbox for To rows, matching Fedlead/DCP/Admin inbox for Bcc and Cc rows).
+	HttpError Fails the row (quota after retries, 500, permissions, …). MustNot
+	invert (absent mail = Pass) runs only after a successful search.
 	"""
 	failures = 0
 	for item in items:
 		kind = item["kind"]
-		rate_limited = False
-		miss = None
 		try:
 			actual, miss, _body = find_message(
 				service, item["subject"], item["name"], item["env"], item["recipient"],
 				name_in_body_map, item["body_contains"], kind)
 		except HttpError as error:
 			print("Gmail API error for row %s: %s" % (item["idx"], error))
-			actual = None
-			miss = None
-			rate_limited = is_rate_limit(error)
+			sheet.cell(item["idx"], COL_RESULT).value = "Fail"
+			if is_rate_limit(error):
+				print("Fail row %s | Gmail rate limit after retries" % item["idx"])
+			else:
+				print("Fail row %s | Gmail API %s" % (item["idx"], error))
+			failures += 1
+			continue
+		kind_cf = (kind or "To").casefold()
+		must_not = kind_cf in ("mustnot", "mustnotbcc")
+		if must_not:
+			if actual:
+				sheet.cell(item["idx"], COL_RESULT).value = "Fail"
+				print("Fail row %s | %s" % (item["idx"], fail_detail(item, None)))
+				failures += 1
+			else:
+				sheet.cell(item["idx"], COL_RESULT).value = "Pass"
+				label = "MustNotBcc" if kind_cf == "mustnotbcc" else "MustNot"
+				print("Pass row %s | %s | %s: %s | no mail" % (
+					item["idx"], item["name"], label, item["recipient"]))
+			continue
 		if actual:
 			sheet.cell(item["idx"], COL_RESULT).value = "Pass"
-			kind_cf = kind.casefold()
 			if kind_cf == "bcc":
 				label = "Bcc inbox"
 			elif kind_cf == "cc":
@@ -603,10 +633,7 @@ def judge_search_rows(service, items, sheet, name_in_body_map):
 					item["idx"], item["name"], label, item["recipient"], actual))
 		else:
 			sheet.cell(item["idx"], COL_RESULT).value = "Fail"
-			if rate_limited:
-				print("Fail row %s | Gmail rate limit after retries" % item["idx"])
-			else:
-				print("Fail row %s | %s" % (item["idx"], fail_detail(item, miss)))
+			print("Fail row %s | %s" % (item["idx"], fail_detail(item, miss)))
 			failures += 1
 	return failures
 
@@ -668,7 +695,7 @@ def main():
 	to_search = []
 	bcc_search = []
 	has_bcc_or_cc = any(
-		item["env"] and item["recipient"] and item["kind"].casefold() in ("bcc", "cc")
+		item["env"] and item["recipient"] and item["kind"].casefold() in ("bcc", "cc", "mustnotbcc")
 		for item in pending
 	)
 	services_by_email = {}
@@ -684,7 +711,7 @@ def main():
 		elif not item["recipient"]:
 			sheet.cell(item["idx"], COL_RESULT).value = "Fail"
 			kind_cf = item["kind"].casefold()
-			if kind_cf == "bcc":
+			if kind_cf in ("bcc", "mustnotbcc"):
 				kind_label = "Bcc inbox"
 			elif kind_cf == "cc":
 				kind_label = "Cc inbox"
@@ -694,7 +721,7 @@ def main():
 			failures += 1
 		else:
 			kind_cf = item["kind"].casefold()
-			if kind_cf == "bcc":
+			if kind_cf in ("bcc", "mustnotbcc"):
 				bcc_search.append(item)
 			elif kind_cf == "cc":
 				if item["recipient"].casefold() in bcc_inbox_emails:

@@ -77,6 +77,78 @@ class SubmissionRequestList extends TestRunner {
 	}
 
 	/**
+	 * Open the Status multi-select and assert each expected label is currently selected (aria-selected or Mui-selected).
+	 * Closes the listbox with Escape. Used for CRDCDH-3840 default In Revision on the list filter.
+	 *
+	 * @param expectedStatuses Labels as shown in the UI (e.g. In Revision)
+	 */
+	@Keyword
+	void verifyDefaultStatusFilterIncludes(List<String> expectedStatuses) {
+		if (expectedStatuses == null || expectedStatuses.isEmpty()) {
+			KeywordUtil.markFailed("verifyDefaultStatusFilterIncludes: expectedStatuses is required.")
+			return
+		}
+		KeywordUtil.logInfo("--- verifyDefaultStatusFilterIncludes: " + expectedStatuses + " ---")
+		WebDriver driver = DriverFactory.getWebDriver()
+		String statusDdn = "CRDC/AILocators/SubmissionRequests/List/Filters/Status-Ddn"
+		try {
+			WebUI.waitForElementClickable(findTestObject(statusDdn), 10)
+			WebUI.click(findTestObject(statusDdn))
+			WebUI.delay(1)
+			List<WebElement> listboxes = driver.findElements(By.xpath("//*[@role='listbox']"))
+			if (listboxes == null || listboxes.isEmpty()) {
+				listboxes = driver.findElements(By.cssSelector("ul.MuiList-root"))
+			}
+			if (listboxes == null || listboxes.isEmpty()) {
+				KeywordUtil.markFailed("verifyDefaultStatusFilterIncludes: Status listbox not found")
+				return
+			}
+			WebElement listbox = listboxes.get(0)
+			List<WebElement> selected = listbox.findElements(By.cssSelector("li[aria-selected='true']"))
+			if (selected == null || selected.isEmpty()) {
+				selected = listbox.findElements(By.cssSelector("li.Mui-selected"))
+			}
+			List<String> selectedLabels = []
+			if (selected != null) {
+				for (WebElement el : selected) {
+					String text = el.getText()?.trim()
+					if (text) {
+						selectedLabels.add(text)
+					}
+				}
+			}
+			List<String> missing = []
+			for (String expected : expectedStatuses) {
+				String needle = expected?.trim()
+				if (!needle) {
+					continue
+				}
+				boolean found = selectedLabels.any { it.equalsIgnoreCase(needle) }
+				if (!found) {
+					missing.add(needle)
+				}
+			}
+			String actualJoined = selectedLabels.join(", ")
+			if (!missing.isEmpty()) {
+				ValidationReport.addValidationReportItem(SECTION_SUBMISSION_REQUESTS, "Default status filter includes " + expectedStatuses, expectedStatuses.toString(), actualJoined, "Fail")
+				KeywordUtil.markFailed("verifyDefaultStatusFilterIncludes: missing " + missing + "; selected=" + selectedLabels)
+			} else {
+				ValidationReport.addValidationReportItem(SECTION_SUBMISSION_REQUESTS, "Default status filter includes " + expectedStatuses, expectedStatuses.toString(), actualJoined, "Pass")
+				KeywordUtil.logInfo("verifyDefaultStatusFilterIncludes: selected=" + selectedLabels)
+			}
+		} catch (Exception e) {
+			KeywordUtil.markFailed("verifyDefaultStatusFilterIncludes: " + e.getMessage())
+		} finally {
+			try {
+				new Actions(driver).sendKeys(Keys.ESCAPE).perform()
+			} catch (Exception ex) {
+				KeywordUtil.logInfo("verifyDefaultStatusFilterIncludes: ESC to close Status dropdown: " + ex.getMessage())
+			}
+			WebUI.delay(1)
+		}
+	}
+
+	/**
 	 * Apply filter criteria to the Submission Requests list. Skips null or empty values.
 	 * Supported criteria keys: submitterName, program, study, status.
 	 * status: may be a single value or comma-separated list (e.g. "New, In Progress"). When provided,

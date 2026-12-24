@@ -2047,6 +2047,43 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
+	 * Download the current Submission Request as PDF and wait under project Downloads.
+	 * Hub mounts Download PDF on the Review section only, so this opens Review first.
+	 * Fails if the export-error snackbar appears or no CRDCSubmissionPortal-Request-*.pdf is ready.
+	 *
+	 * @param timeoutSeconds Max wait for the downloaded .pdf file
+	 * @return Absolute path to the downloaded file
+	 */
+	@Keyword
+	public static String downloadSubmissionRequestPdf(int timeoutSeconds = 60) {
+		Utils.clearProjectDownloadsFolder()
+		WebUI.waitForElementPresent(findTestObject(SR_FORM_BASE + '/Review/ProgressBar-Review'), 45)
+		WebUI.waitForElementClickable(findTestObject(SR_FORM_BASE + '/Review/ProgressBar-Review'), 15)
+		WebUIUtils.clickTab(SR_FORM_BASE + '/Review/ProgressBar-Review')
+		WebUI.waitForElementPresent(findTestObject('CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn'), 20)
+		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn')
+		TestObject snackbarTo = findTestObject(NOTISTACK_SNACKBAR_LOC)
+		boolean errorToast = WebUI.waitForElementVisible(snackbarTo, 3, FailureHandling.OPTIONAL)
+		if (errorToast) {
+			String snackText = ""
+			try {
+				snackText = WebUI.getText(snackbarTo) ?: ""
+			} catch (Exception ignored) {
+				snackText = ""
+			}
+			if (snackText.toLowerCase().contains("error occurred while exporting")) {
+				KeywordUtil.markFailed("downloadSubmissionRequestPdf: export error snackbar: " + snackText)
+				return null
+			}
+		}
+		String path = Utils.waitForFileInProjectDownloadsByPrefix('CRDCSubmissionPortal-Request-', '.pdf', timeoutSeconds)
+		if (path == null || path.trim().isEmpty()) {
+			KeywordUtil.markFailed('downloadSubmissionRequestPdf: no exported PDF under Downloads')
+		}
+		return path
+	}
+
+	/**
 	 * Import a Submission Request Excel file via Import Form dialog (upload + confirm).
 	 *
 	 * @param absolutePath Path to .xlsx (typically from exportSubmissionRequestFormExcel)
@@ -2080,7 +2117,8 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	 *
 	 * @param studyName Study title or search string for the Study filter (minimum 3 characters)
 	 * @param listStatus Optional status filter label (e.g. Rejected, Approved). Required when the SR is not in the
-	 *        list default status set (New, In Progress, Submitted, In Review, Inquired only).
+	 *        list default status set (New, In Progress, Submitted, In Review, Inquired, In Revision, Reopened for
+	 *        Submitter; Submitted, In Review, Inquired, In Revision, Reopened for Fed Lead).
 	 */
 	@Keyword
 	public static void openSubmissionRequestFormForStudy(String studyName, String listStatus = null) {
@@ -2227,11 +2265,24 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	 */
 	@Keyword
 	public static void inquireSubmissionRequest(String studyName, String inquireComment = DEFAULT_INQUIRE_COMMENT) {
-		if (openSubmissionRequestReview(studyName, "inquireSubmissionRequest") == null) {
+		if (!openReturnRequestToUserDialog(studyName, inquireComment)) {
 			return
 		}
+		confirmReturnRequestToUserDialog()
+	}
+
+	/**
+	 * Fed Lead: list filter by study, open Review, click Return request to user, and wait for the
+	 * CRDCDH-4007 confirm-only modal (title, body, no review comment). Does not Confirm or Cancel.
+	 * @return true when the dialog is showing
+	 */
+	@Keyword
+	public static boolean openReturnRequestToUserDialog(String studyName, String inquireComment = DEFAULT_INQUIRE_COMMENT) {
+		if (openSubmissionRequestReview(studyName, "openReturnRequestToUserDialog") == null) {
+			return false
+		}
 		if (inquireComment != null && !inquireComment.trim().isEmpty() && inquireComment.trim() != DEFAULT_INQUIRE_COMMENT) {
-			KeywordUtil.logInfo("inquireSubmissionRequest: ignoring inquireComment after CRDCDH-4007 (confirm-only modal).")
+			KeywordUtil.logInfo("openReturnRequestToUserDialog: ignoring inquireComment after CRDCDH-4007 (confirm-only modal).")
 		}
 		WebUIUtils.clickTab(SR_FORM_BASE + "/Navigation/Inquire-Btn")
 		WebUI.waitForElementVisible(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
@@ -2241,14 +2292,35 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 				findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/ReviewComment-TxtBx"),
 				5, FailureHandling.OPTIONAL)
 		if (!commentGone) {
-			KeywordUtil.markFailedAndStop("inquireSubmissionRequest: review comment field is still present (CRDCDH-4007 confirm-only modal).")
-			return
+			KeywordUtil.markFailedAndStop("openReturnRequestToUserDialog: review comment field is still present (CRDCDH-4007 confirm-only modal).")
+			return false
 		}
+		KeywordUtil.logInfo("openReturnRequestToUserDialog: Return request to user dialog is open.")
+		return true
+	}
+
+	/**
+	 * Click Cancel on the open CRDCDH-4007 Return request to user dialog and wait for it to close.
+	 * That modal is GenericDialog (Cancel/Confirm by label), not ReviewFormDialog.
+	 */
+	@Keyword
+	public static void cancelReturnRequestToUserDialog() {
+		WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/SubmissionRequests/InquireDialog/Cancel-Btn'), 10)
+		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/InquireDialog/Cancel-Btn')
+		WebUI.waitForElementNotPresent(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
+		KeywordUtil.logInfo("cancelReturnRequestToUserDialog: dialog closed.")
+	}
+
+	/**
+	 * Click Confirm on the open CRDCDH-4007 Return request to user dialog and wait for it to close.
+	 */
+	@Keyword
+	public static void confirmReturnRequestToUserDialog() {
 		WebUI.waitForElementClickable(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn"), 10)
 		WebUIUtils.clickTab("CRDC/AILocators/SubmissionRequests/InquireDialog/ConfirmInquire-Btn")
 		WebUI.waitForElementNotPresent(findTestObject("CRDC/AILocators/SubmissionRequests/InquireDialog/Dialog"), 20)
 		WebUI.delay(2)
-		KeywordUtil.logInfo("inquireSubmissionRequest: Return request to user confirmed (CRDCDH-4007).")
+		KeywordUtil.logInfo("confirmReturnRequestToUserDialog: Return request to user confirmed (CRDCDH-4007).")
 	}
 
 	/**
@@ -2707,6 +2779,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 		'Reopened': 'The approved request form was reopened for editing.',
 		'Rejected': 'The request form was reviewed and rejected.',
 		'Inquired': 'Additional information or clarification was requested from the submitter.',
+		'In Revision': 'The request form was reopened for additional information from the submitter.',
 		'Canceled': 'The request form was manually canceled and is no longer active.',
 		'Deleted': 'The request form was automatically deleted by the system due to inactivity and is no longer active.'
 	]
@@ -2753,6 +2826,40 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 			return
 		}
 		ValidationReport.addValidationReportItem(SECTION_CRDCDH_2226, 'Full History dialog', 'open', 'open', 'Pass')
+	}
+
+	/**
+	 * With Full History open, Fail unless a history status label matches status (case-insensitive).
+	 * Use after verifyStatusBar when the case needs that status in the timeline (CRDCDH-563 In Revision).
+	 * Does not hover tooltips; call verifyFullHistoryStatusTooltips after this.
+	 *
+	 * @param status Label as on the status bar or history row (e.g. In Revision or IN REVISION)
+	 */
+	@Keyword
+	public static void verifyFullHistoryContainsStatus(String status) {
+		if (status == null || status.trim().isEmpty()) {
+			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: status is required.')
+			return
+		}
+		String needle = status.trim()
+		List<WebElement> statusEls = Utils.getListWebElements('CRDC/AILocators/SubmissionRequests/StatusBar/History-Item-Status')
+		if (statusEls == null || statusEls.isEmpty()) {
+			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: no history status elements found.')
+			return
+		}
+		List<String> labels = []
+		for (WebElement statusEl : statusEls) {
+			String display = statusEl.getText()?.trim()
+			if (display) {
+				labels.add(display)
+			}
+		}
+		boolean found = labels.any { it.equalsIgnoreCase(needle) }
+		if (!found) {
+			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: missing ' + needle + '; history=' + labels)
+			return
+		}
+		KeywordUtil.logInfo('verifyFullHistoryContainsStatus: found ' + needle + ' in ' + labels)
 	}
 
 	/**
