@@ -2047,7 +2047,8 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
-	 * Download the current Submission Request as PDF (sidebar Download PDF) and wait under project Downloads.
+	 * Download the current Submission Request as PDF and wait under project Downloads.
+	 * Hub mounts Download PDF on the Review section only, so this opens Review first.
 	 * Fails if the export-error snackbar appears or no CRDCSubmissionPortal-Request-*.pdf is ready.
 	 *
 	 * @param timeoutSeconds Max wait for the downloaded .pdf file
@@ -2056,6 +2057,10 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	@Keyword
 	public static String downloadSubmissionRequestPdf(int timeoutSeconds = 60) {
 		Utils.clearProjectDownloadsFolder()
+		WebUI.waitForElementPresent(findTestObject(SR_FORM_BASE + '/Review/ProgressBar-Review'), 45)
+		WebUI.waitForElementClickable(findTestObject(SR_FORM_BASE + '/Review/ProgressBar-Review'), 15)
+		WebUIUtils.clickTab(SR_FORM_BASE + '/Review/ProgressBar-Review')
+		WebUI.waitForElementPresent(findTestObject('CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn'), 20)
 		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/Form/ExportForm/DownloadPdf-Btn')
 		TestObject snackbarTo = findTestObject(NOTISTACK_SNACKBAR_LOC)
 		boolean errorToast = WebUI.waitForElementVisible(snackbarTo, 3, FailureHandling.OPTIONAL)
