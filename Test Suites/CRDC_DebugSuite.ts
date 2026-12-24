@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <TestSuiteEntity>
-   <description>Scratch: CRDCDH-4007 return-to-user inquire callers (3948 TC03, 2226 TC03, email TC05/TC13). Revert before merge.</description>
+   <description>CRDCDH-563 spread coverage: 3948 TC03, 2226 TC01, TC12. Email helpers stay on CRDC_EmailNotifications.</description>
    <name>CRDC_DebugSuite</name>
    <tag></tag>
    <isRerun>false</isRerun>
@@ -14,31 +14,24 @@
    <rerunImmediately>true</rerunImmediately>
    <testSuiteGuid>da511912-1a63-433b-97f8-db467341cdb4</testSuiteGuid>
    <testCaseLink>
-      <guid>c4007001-3948-4007-8000-000000000001</guid>
+      <guid>c5630001-3948-4a10-8b03-563000000001</guid>
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
       <testCaseId>Test Cases/CRDC/SubmissionRequest/CRDCDH-3948/TC03_CRDCDH-3948_InRevision_SaveRequiresNewContent</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
    <testCaseLink>
-      <guid>c4007001-2226-4007-8000-000000000002</guid>
+      <guid>c5630002-2226-4a10-8b01-563000000002</guid>
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
-      <testCaseId>Test Cases/CRDC/SubmissionRequest/CRDCDH-2226/TC03_CRDCDH-2226_ViewComments-FromStatusBar</testCaseId>
+      <testCaseId>Test Cases/CRDC/SubmissionRequest/CRDCDH-2226/TC01_CRDCDH-2226_FullHistory-StatusTooltips</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
    <testCaseLink>
-      <guid>c4007001-em05-4007-8000-000000000003</guid>
+      <guid>c5630003-0012-4a10-8b0c-563000000003</guid>
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
-      <testCaseId>Test Cases/CRDC/NotificationEmails/SR/TC05_Submitter-Inquire</testCaseId>
-      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
-   </testCaseLink>
-   <testCaseLink>
-      <guid>c4007001-em13-4007-8000-000000000004</guid>
-      <isReuseDriver>false</isReuseDriver>
-      <isRun>true</isRun>
-      <testCaseId>Test Cases/CRDC/NotificationEmails/SR/TC13_User-Inquire</testCaseId>
+      <testCaseId>Test Cases/CRDC/AuxiliaryTests/TC12_SubmissionRequestsListAndFilter</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
 </TestSuiteEntity>
