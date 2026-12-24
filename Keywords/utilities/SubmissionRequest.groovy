@@ -2324,27 +2324,6 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	}
 
 	/**
-	 * Status bar must match one of the allowed labels (case-insensitive), e.g. SUBMITTED or IN REVIEW.
-	 */
-	@Keyword
-	public static void verifyStatusBarOneOf(List<String> allowedStatuses) {
-		if (allowedStatuses == null || allowedStatuses.isEmpty()) {
-			KeywordUtil.markFailed("verifyStatusBarOneOf: allowedStatuses is required.")
-			return
-		}
-		List<String> allowed = allowedStatuses.collect { it?.toString()?.trim()?.toUpperCase() }.findAll { it }
-		WebUI.delay(2)
-		TestObject statusTo = findTestObject('CRDC/SubmissionRequest/Status-Bar/StatusBar-Stutus')
-		WebUI.waitForElementPresent(statusTo, 10)
-		String actualStatus = WebUI.getText(statusTo)?.trim()?.toUpperCase() ?: ""
-		if (!allowed.contains(actualStatus)) {
-			KeywordUtil.markFailed("Status bar '" + actualStatus + "' was not one of " + allowed)
-			return
-		}
-		KeywordUtil.logInfo("verifyStatusBarOneOf: actual=" + actualStatus)
-	}
-
-	/**
 	 * Filter the Submission Requests list by study, open Review on the matching row, and select the Review
 	 * section in the form sidebar so the decision buttons are showing.
 	 * Returns the trimmed study token, or null after markFailed when studyName is blank or shorter than 3 characters.

@@ -23,11 +23,11 @@ String studyName = SubmissionRequest.lastEnteredStudyTitle
 CustomKeywords.'utilities.WebUIUtils.waitUntilEnabledOrStop'(findTestObject('CRDC/SubmissionRequest/Submit-Btn'), 30, 'SR Submit')
 CustomKeywords.'utilities.SubmissionRequest.clickSubmitButton'()
 
-// Step 1: Fed Lead opens Return request to user, Cancel (status stays Submitted/In Review), then Confirm.
+// Step 1: Fed Lead opens Return request to user, Cancel (status stays In Review), then Confirm.
 CustomKeywords.'utilities.Login.switchUser'('Fedlead')
 CustomKeywords.'utilities.SubmissionRequest.openReturnRequestToUserDialog'(studyName)
 CustomKeywords.'utilities.SubmissionRequest.cancelReturnRequestToUserDialog'()
-CustomKeywords.'utilities.SubmissionRequest.verifyStatusBarOneOf'(['SUBMITTED', 'IN REVIEW'])
+CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('IN REVIEW')
 CustomKeywords.'utilities.SubmissionRequest.inquireSubmissionRequest'(studyName)
 CustomKeywords.'utilities.SubmissionRequest.verifyStatusBar'('INQUIRED')
 
