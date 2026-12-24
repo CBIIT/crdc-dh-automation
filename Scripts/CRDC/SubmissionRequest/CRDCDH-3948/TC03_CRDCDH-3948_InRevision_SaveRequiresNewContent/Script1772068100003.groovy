@@ -43,6 +43,8 @@ CustomKeywords.'utilities.SubmissionRequest.openFullHistoryDialog'()
 CustomKeywords.'utilities.SubmissionRequest.verifyFullHistoryStatusTooltips'()
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn')
 CustomKeywords.'utilities.SubmissionRequest.downloadSubmissionRequestPdf'(60)
+// PDF lives on Review (no Save). Return to Section A for the Save-disabled checks.
+CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/SubmissionRequests/Form/Review/ProgressBar-SectionA')
 
 // Step 3: No new edits — verify Save disabled and tooltip.
 CustomKeywords.'utilities.WebUIUtils.waitUntilStableForButtonEnabledOrDisabled'('CRDC/AILocators/SubmissionRequests/Form/Navigation/Save-Btn', 'disabled', 30)
