@@ -1291,6 +1291,8 @@ class Pbac extends TestRunner {
 				SubmissionRequest.clickHome()
 				TestRunner.clickTab('CRDC/NavBar/DataSubmissions-Tab')
 				Utils.waitForElementToDisappear('CRDC/DataSubmissions/Loading-Icon', 30)
+				// GenericTable can flash empty "no permission" copy before LoadingRow; wait until rows are stable
+				DataSubmissionsList.waitForGenericTableReady(DriverFactory.getWebDriver(), 30)
 				List<WebElement> rows = WebUI.findWebElements(findTestObject("CRDC/DataSubmissions/DataSubmListTable-Row"), 20)
 				if (rows.size() == 1 && rows[0].getText().contains("do not have the appropriate permissions")) {
 					KeywordUtil.logInfo("The Data Submissions empty table message is displayed")
@@ -1301,6 +1303,7 @@ class Pbac extends TestRunner {
 				SubmissionRequest.clickHome()
 				TestRunner.clickTab('CRDC/NavBar/DataExplorer-Tab')
 				Utils.waitForElementToDisappear('CRDC/DataSubmissions/Loading-Icon', 30)
+				DataSubmissionsList.waitForGenericTableReady(DriverFactory.getWebDriver(), 30)
 				List<WebElement> rowsDataExplorer = WebUI.findWebElements(findTestObject("CRDC/DataSubmissions/DataSubmListTable-Row"), 20)
 				if (rowsDataExplorer.size() == 1 && rowsDataExplorer[0].getText().contains("do not have the appropriate permissions")) {
 					KeywordUtil.logInfo("The Data Explorer empty table message is displayed")
