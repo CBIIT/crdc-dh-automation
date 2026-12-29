@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <TestSuiteEntity>
-   <description>DEV Regression CI failures Dec 24-29 2026. QA2 Smoke TC101 is env (CTDC isHidden), not a case bug. EnableAll first so PBAC TC09 matches Regression.</description>
+   <description>DEV Regression CI failures Dec 24-29 2026. 332 Required Fields then 564 to exercise same-minute study titles. QA2 Smoke TC101 is env (CTDC isHidden).</description>
    <name>CRDC_DebugSuite</name>
    <tag></tag>
    <isRerun>false</isRerun>
@@ -14,10 +14,10 @@
    <rerunImmediately>true</rerunImmediately>
    <testSuiteGuid>da511912-1a63-433b-97f8-db467341cdb4</testSuiteGuid>
    <testCaseLink>
-      <guid>a1000001-e7a1-4a10-8001-000000000001</guid>
+      <guid>dci00000-0332-4a10-8b02-122400000000</guid>
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
-      <testCaseId>Test Cases/CRDC/SuiteSetup/EnableAllPermissions</testCaseId>
+      <testCaseId>Test Cases/CRDC/SubmissionRequest/CRDCDH-332/TC02_CRDC_Submission_Request-RequiredFields</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
    <testCaseLink>
