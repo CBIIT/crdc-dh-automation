@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <TestSuiteEntity>
-   <description>CI failures Dec 24-29 2026: unique failed cases from DEV Regression and QA2 Smoke. EnableAll first so PBAC TC09 matches Regression.</description>
+   <description>DEV Regression CI failures Dec 24-29 2026. QA2 Smoke TC101 is env (CTDC isHidden), not a case bug. EnableAll first so PBAC TC09 matches Regression.</description>
    <name>CRDC_DebugSuite</name>
    <tag></tag>
    <isRerun>false</isRerun>
@@ -32,13 +32,6 @@
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
       <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-1007/TC22_CRDCDH-1007-DsNotAllowedWhenDatafileErrorExist</testCaseId>
-      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
-   </testCaseLink>
-   <testCaseLink>
-      <guid>dci00003-0699-4a10-8b65-122500000003</guid>
-      <isReuseDriver>false</isReuseDriver>
-      <isRun>true</isRun>
-      <testCaseId>Test Cases/CRDC/DataSubmissions/CTDC/CRDCDH-699-CTDC/TC101_CRDC-699-VerifyValidationResultsLongFormErrorsCTDC</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
    <testCaseLink>
