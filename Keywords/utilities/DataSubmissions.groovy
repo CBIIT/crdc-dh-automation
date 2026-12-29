@@ -2738,13 +2738,27 @@ class DataSubmissions extends TestRunner {
 	/**
 	 * Click Data View Delete after rows are selected, wait for the shared delete dialog, then confirm.
 	 * Uses clickTab (JS click) because native WebUI.click often does not open this MUI dialog.
+	 * Retries the click if delete-dialog does not mount (same pattern as verifyUploadActivitiesFailedErrorsModal).
 	 */
 	private static void clickDataViewDeleteAndConfirm() {
 		KeywordUtil.logInfo("Clicking Delete button")
-		WebUIUtils.waitUntilEnabledOrStop(findTestObject('CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn'), 15, 'Data View Delete')
-		WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn')
+		String deleteBtn = 'CRDC/AILocators/DataSubmissions/Detail/DataView/Filters/DeleteNodeData-Btn'
+		TestObject deleteDialog = findTestObject('CRDC/AILocators/DeleteDialog/Dialog')
+		WebUIUtils.waitUntilEnabledOrStop(findTestObject(deleteBtn), 15, 'Data View Delete')
+		boolean dialogPresent = false
+		for (int attempt = 1; attempt <= 3; attempt++) {
+			WebUIUtils.clickTab(deleteBtn)
+			dialogPresent = WebUI.waitForElementPresent(deleteDialog, 5, FailureHandling.OPTIONAL)
+			if (dialogPresent) {
+				KeywordUtil.logInfo("Data View delete dialog open after click attempt " + attempt)
+				break
+			}
+			KeywordUtil.logInfo("Data View delete dialog not open after click attempt " + attempt)
+		}
+		if (!dialogPresent) {
+			throw new AssertionError("Element did not appear after 3 Delete clicks: //*[@data-testid='delete-dialog']")
+		}
 		KeywordUtil.logInfo("Confirming deletion in dialog")
-		Utils.waitForElementToAppear('CRDC/AILocators/DeleteDialog/Dialog', 15)
 		WebUIUtils.clickTab('CRDC/AILocators/DeleteDialog/Confirm-Btn')
 	}
 
@@ -2772,6 +2786,7 @@ class DataSubmissions extends TestRunner {
 			selectDataViewNodeType(driver, node)
 			WebUI.delay(2)
 			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+			DataSubmissionsList.waitForGenericTableReady(driver, 15)
 			WebUI.delay(1)
 
 			// Step 3: Select all rows via header checkbox
@@ -2824,6 +2839,7 @@ class DataSubmissions extends TestRunner {
 			selectDataViewNodeType(driver, node)
 			WebUI.delay(2)
 			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+			DataSubmissionsList.waitForGenericTableReady(driver, 15)
 			WebUI.delay(1)
 
 			int[] rpOptions = [5, 10, 20, 50]
@@ -2831,6 +2847,7 @@ class DataSubmissions extends TestRunner {
 			KeywordUtil.logInfo("Setting rows per page to " + targetRp + " to accommodate " + rowCount + " row(s)")
 			WebUIUtils.changeRowsPerPage(targetRp)
 			Utils.waitForElementToDisappear('Object Repository/CRDC/DataSubmissions/Loading-Icon', 15)
+			DataSubmissionsList.waitForGenericTableReady(driver, 15)
 			WebUI.delay(1)
 
 			List<WebElement> checkboxes = driver.findElements(By.xpath("//*[@data-testid='row-checkbox']"))

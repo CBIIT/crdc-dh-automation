@@ -456,8 +456,8 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 		String objPath = 'CRDC/SubmissionRequest/Section-B/';
 		TestData testData = findTestData('CRDC/SubmissionRequest/section-b')
 
-		// Timestamp used to make study title and abbreviation unique
-		studyTimeStamp = Utils.getCurrentDate("M-d-yyyy-HH-mm")
+		// Seconds so two enterStudyInfo calls in the same minute (e.g. Required Fields then 564) cannot share a title.
+		studyTimeStamp = Utils.getCurrentDate("M-d-yyyy-HH-mm-ss")
 
 		String studyTitleValue = testData.getValue('study-title', dataRowNum) + studyTimeStamp
 		lastEnteredStudyTitle = studyTitleValue
