@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <TestSuiteEntity>
-   <description>DEV Regression CI failures Dec 29 nightly: 3948 TC03, 699 TC05, 3839 TC03 CTDC. QA2 Smoke Dec 30: 1163 TC16 (Submitted lag after Confirm). Each case runs 3 times. Do not merge this suite to develop.</description>
+   <description>DEV Regression CI failures Dec 29 nightly: 3948 TC03, 699 TC05, 3839 TC03 CTDC. QA2 Smoke Dec 30: 1163 TC16 (Submitted lag after Confirm). Those four each run 3 times. Also once each: 1032 TC01/TC02 and 1007 TC22 (Validate while Data View is selected; Copilot PR 274). Do not merge this suite to develop.</description>
    <name>CRDC_DebugSuite</name>
    <tag></tag>
    <isRerun>false</isRerun>
@@ -95,6 +95,27 @@
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
       <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-1163/TC16_CRDC-1163-DCPValidationAfterSubmissionSubmittedMetadata</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>dci00014-1032-4a10-8b01-123000000005</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-1032/TC01_CRDC-DataSubmissions-DataView</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>dci00015-1032-4a10-8b02-123000000006</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-1032/TC02_CRDC-DataSubmissions-DataView</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>dci00016-1007-4a10-8b22-123000000007</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-1007/TC22_CRDCDH-1007-DsNotAllowedWhenDatafileErrorExist</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
 </TestSuiteEntity>

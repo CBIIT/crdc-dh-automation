@@ -2144,6 +2144,8 @@ class DataSubmissions extends TestRunner {
 	 * Poll the Upload Activities Metadata row Status until it is present and not Uploading
 	 * (Uploaded, Failed, etc.). Does not refresh. Empty status means the row is not ready yet.
 	 * Used by uploadFolder and clickValidateButton instead of waiting for any page text Uploading.
+	 * If the visible GenericTable is not Upload Activities (no Batch Type/Status), skip: ingest
+	 * already finished in uploadFolder and this table cannot show a Metadata row.
 	 *
 	 * @param timeoutSeconds Max wait in seconds; defaults to 180 if <= 0
 	 */
@@ -2152,6 +2154,11 @@ class DataSubmissions extends TestRunner {
 		long deadlineMs = System.currentTimeMillis() + (long) effectiveTimeout * 1000L
 		String lastStatus = ""
 		while (System.currentTimeMillis() < deadlineMs) {
+			Boolean uaTable = visibleTableIsUploadActivities()
+			if (Boolean.FALSE.equals(uaTable)) {
+				KeywordUtil.logInfo("waitForMetadataBatchNotUploading: visible table has no Batch Type/Status; skip wait")
+				return
+			}
 			lastStatus = latestMetadataBatchStatus()
 			if (lastStatus && !lastStatus.equalsIgnoreCase("Uploading")) {
 				KeywordUtil.logInfo("waitForMetadataBatchNotUploading: Metadata batch status='" + lastStatus + "'")
@@ -2164,6 +2171,30 @@ class DataSubmissions extends TestRunner {
 			WebUI.delay(2)
 		}
 		KeywordUtil.markFailedAndStop("waitForMetadataBatchNotUploading: Metadata batch still '" + lastStatus + "' after " + effectiveTimeout + "s")
+	}
+
+	/**
+	 * True when the visible GenericTable looks like Upload Activities (Status plus Batch Type
+	 * or File Count). False when another tab's table is showing. Null when headers are not
+	 * readable yet. Type alone is not enough: Data View also has a type column.
+	 */
+	private static Boolean visibleTableIsUploadActivities() {
+		try {
+			List<WebElement> headerList = Utils.getListWebElements('CRDC/DataSubmissions/Validation/Table-Headers')
+			if (headerList == null || headerList.isEmpty()) {
+				return null
+			}
+			List<String> headerLabels = headerList.collect { it.getText()?.trim() ?: '' }
+			if (headerLabels.every { it == null || it.isEmpty() }) {
+				return null
+			}
+			int statusIdx = findHeaderIndex(headerLabels, UPLOAD_ACTIVITIES_STATUS_CANDIDATES)
+			int batchTypeIdx = findHeaderIndex(headerLabels, ["Batch Type"])
+			int fileCountIdx = findHeaderIndex(headerLabels, UPLOAD_ACTIVITIES_FILE_COUNT_CANDIDATES)
+			return Boolean.valueOf(statusIdx >= 0 && (batchTypeIdx >= 0 || fileCountIdx >= 0))
+		} catch (Exception e) {
+			return null
+		}
 	}
 
 	/**
