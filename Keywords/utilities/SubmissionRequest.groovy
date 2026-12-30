@@ -87,6 +87,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	public static WebDriver driver
 
 	private static final int VERIFY_STATUS_BAR_DEFAULT_WAIT_SEC = 30
+	private static final int VERIFY_FULL_HISTORY_STATUS_DEFAULT_WAIT_SEC = 60
 
 	/** Fixed future date for SR date pickers (Section B planned pub, Section D delivery/publication). Bump when it becomes past. */
 	private static final String SR_QUESTIONNAIRE_FUTURE_DATE = '05/12/2036'
@@ -2832,34 +2833,86 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	 * With Full History open, Fail unless a history status label matches status (case-insensitive).
 	 * Use after verifyStatusBar when the case needs that status in the timeline (CRDCDH-563 In Revision).
 	 * Does not hover tooltips; call verifyFullHistoryStatusTooltips after this.
+	 * Hub can show IN REVISION on the status bar before getApplication.history includes that row.
+	 * Polls, and on a miss closes the dialog and refreshes so FormContext reloads history.
 	 *
 	 * @param status Label as on the status bar or history row (e.g. In Revision or IN REVISION)
 	 */
 	@Keyword
 	public static void verifyFullHistoryContainsStatus(String status) {
+		verifyFullHistoryContainsStatus(status, VERIFY_FULL_HISTORY_STATUS_DEFAULT_WAIT_SEC)
+	}
+
+	/**
+	 * Same as verifyFullHistoryContainsStatus(status) with an explicit wait.
+	 *
+	 * @param status Label as on the status bar or history row (e.g. In Revision or IN REVISION)
+	 * @param timeoutSeconds Max wait in seconds; defaults to 60 if <= 0
+	 */
+	@Keyword
+	public static void verifyFullHistoryContainsStatus(String status, int timeoutSeconds) {
 		if (status == null || status.trim().isEmpty()) {
 			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: status is required.')
 			return
 		}
 		String needle = status.trim()
-		List<WebElement> statusEls = Utils.getListWebElements('CRDC/AILocators/SubmissionRequests/StatusBar/History-Item-Status')
-		if (statusEls == null || statusEls.isEmpty()) {
-			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: no history status elements found.')
-			return
-		}
-		List<String> labels = []
-		for (WebElement statusEl : statusEls) {
-			String display = statusEl.getText()?.trim()
-			if (display) {
-				labels.add(display)
+		int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : VERIFY_FULL_HISTORY_STATUS_DEFAULT_WAIT_SEC
+		long deadlineMs = System.currentTimeMillis() + (long) effectiveTimeout * 1000L
+		List<String> lastLabels = []
+		boolean firstPass = true
+		while (System.currentTimeMillis() < deadlineMs) {
+			if (!firstPass) {
+				reloadFullHistoryDialog()
 			}
+			firstPass = false
+			lastLabels = readFullHistoryStatusLabels()
+			if (lastLabels.any { it.equalsIgnoreCase(needle) }) {
+				KeywordUtil.logInfo('verifyFullHistoryContainsStatus: found ' + needle + ' in ' + lastLabels)
+				return
+			}
+			KeywordUtil.logInfo("verifyFullHistoryContainsStatus: actual ${lastLabels}, waiting for '${needle}'...")
+			if (System.currentTimeMillis() >= deadlineMs) {
+				break
+			}
+			WebUI.delay(2)
 		}
-		boolean found = labels.any { it.equalsIgnoreCase(needle) }
-		if (!found) {
-			KeywordUtil.markFailed('verifyFullHistoryContainsStatus: missing ' + needle + '; history=' + labels)
+		KeywordUtil.markFailed('verifyFullHistoryContainsStatus: missing ' + needle + '; history=' + lastLabels)
+	}
+
+	private static List<String> readFullHistoryStatusLabels() {
+		List<String> labels = []
+		try {
+			List<WebElement> statusEls = Utils.getListWebElements('CRDC/AILocators/SubmissionRequests/StatusBar/History-Item-Status')
+			if (statusEls == null) {
+				return labels
+			}
+			for (WebElement statusEl : statusEls) {
+				String display = statusEl.getText()?.trim()
+				if (display) {
+					labels.add(display)
+				}
+			}
+		} catch (StaleElementReferenceException e) {
+			KeywordUtil.logInfo('readFullHistoryStatusLabels: stale history row, returning empty for retry.')
+		} catch (Exception e) {
+			KeywordUtil.logInfo('readFullHistoryStatusLabels: could not read history (' + e.getMessage() + ').')
+		}
+		return labels
+	}
+
+	private static void reloadFullHistoryDialog() {
+		if (WebUI.waitForElementPresent(findTestObject('CRDC/AILocators/SubmissionRequests/StatusBar/History-Dialog'), 2, FailureHandling.OPTIONAL)) {
+			WebUIUtils.clickTab('CRDC/AILocators/DataSubmissions/HistoryDialog/Close-Btn')
+			WebUI.waitForElementNotPresent(findTestObject('CRDC/AILocators/SubmissionRequests/StatusBar/History-Dialog'), 10, FailureHandling.OPTIONAL)
+		}
+		WebUIUtils.refreshPageAndWaitForLoad()
+		boolean formReady = WebUI.waitForElementPresent(findTestObject('CRDC/AILocators/SubmissionRequests/StatusBar/Status-Lbl'), 40)
+		if (!formReady) {
+			KeywordUtil.logInfo('reloadFullHistoryDialog: status bar not visible after refresh.')
 			return
 		}
-		KeywordUtil.logInfo('verifyFullHistoryContainsStatus: found ' + needle + ' in ' + labels)
+		WebUIUtils.clickTab('CRDC/AILocators/SubmissionRequests/StatusBar/FullHistory-Btn')
+		WebUI.waitForElementPresent(findTestObject('CRDC/AILocators/SubmissionRequests/StatusBar/History-Dialog'), 15, FailureHandling.OPTIONAL)
 	}
 
 	/**
