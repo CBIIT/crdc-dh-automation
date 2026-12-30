@@ -87,7 +87,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	public static WebDriver driver
 
 	private static final int VERIFY_STATUS_BAR_DEFAULT_WAIT_SEC = 30
-	private static final int VERIFY_FULL_HISTORY_STATUS_DEFAULT_WAIT_SEC = 60
+	private static final int VERIFY_FULL_HISTORY_STATUS_DEFAULT_WAIT_SEC = 30
 
 	/** Fixed future date for SR date pickers (Section B planned pub, Section D delivery/publication). Bump when it becomes past. */
 	private static final String SR_QUESTIONNAIRE_FUTURE_DATE = '05/12/2036'
@@ -2847,7 +2847,7 @@ class SubmissionRequest extends TestRunner implements Comparator<List<XSSFCell>>
 	 * Same as verifyFullHistoryContainsStatus(status) with an explicit wait.
 	 *
 	 * @param status Label as on the status bar or history row (e.g. In Revision or IN REVISION)
-	 * @param timeoutSeconds Max wait in seconds; defaults to 60 if <= 0
+	 * @param timeoutSeconds Max wait in seconds; defaults to 30 if <= 0
 	 */
 	@Keyword
 	public static void verifyFullHistoryContainsStatus(String status, int timeoutSeconds) {
