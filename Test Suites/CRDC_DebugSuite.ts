@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <TestSuiteEntity>
-   <description>DEV Regression CI failures Dec 29 2026 nightly: 3948 TC03 (Full History missing In Revision), 699 TC05 (VR auto_sp_3), 3839 TC03 CTDC (Uploading stuck 180s). Do not merge this suite to develop.</description>
+   <description>DEV Regression CI failures Dec 29 nightly: 3948 TC03, 699 TC05, 3839 TC03 CTDC. QA2 Smoke Dec 30: 1163 TC16 (Submitted lag after Confirm). Do not merge this suite to develop.</description>
    <name>CRDC_DebugSuite</name>
    <tag></tag>
    <isRerun>false</isRerun>
@@ -32,6 +32,13 @@
       <isReuseDriver>false</isReuseDriver>
       <isRun>true</isRun>
       <testCaseId>Test Cases/CRDC/DataSubmissions/CTDC/CRDCDH-3839/TC03_CRDCDH-3839_SRF-AutoPopulate-ProgramStudy</testCaseId>
+      <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+   </testCaseLink>
+   <testCaseLink>
+      <guid>dci00013-1163-4a10-8b16-123000000004</guid>
+      <isReuseDriver>false</isReuseDriver>
+      <isRun>true</isRun>
+      <testCaseId>Test Cases/CRDC/DataSubmissions/GC/CRDCDH-1163/TC16_CRDC-1163-DCPValidationAfterSubmissionSubmittedMetadata</testCaseId>
       <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
    </testCaseLink>
 </TestSuiteEntity>

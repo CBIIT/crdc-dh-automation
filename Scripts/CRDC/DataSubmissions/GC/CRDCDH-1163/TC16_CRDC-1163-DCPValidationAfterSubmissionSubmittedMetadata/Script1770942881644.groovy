@@ -56,6 +56,7 @@ WebUI.waitForElementClickable(findTestObject('CRDC/AILocators/DataSubmissions/De
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/Detail/Actions/Submit-Btn')
 WebUI.delay(2) //race condition for Yes button
 CustomKeywords.'utilities.WebUIUtils.clickTab'('CRDC/AILocators/DataSubmissions/SubmitDialog/Confirm-Btn')
+CustomKeywords.'utilities.WebUIUtils.waitUntilElementTextEquals'(findTestObject('CRDC/AILocators/DataSubmissions/Detail/Summary/Status-Lbl'), 'Submitted', 60)
 //Get Submission ID
 String submissionIdMetadataOnly = CustomKeywords.'utilities.DataSubmissions.getSubmissionIdFromUploadActivityUrl'()
 
