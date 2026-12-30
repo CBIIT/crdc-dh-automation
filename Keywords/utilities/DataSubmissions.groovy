@@ -2035,7 +2035,8 @@ class DataSubmissions extends TestRunner {
 	}
 
 	/**
-	 * Upload all TSV files from InputFiles/CRDC/MetadataData/&lt;tcName&gt;/ (choose files, click Upload, wait for Uploading to disappear).
+	 * Upload all TSV files from InputFiles/CRDC/MetadataData/&lt;tcName&gt;/ (choose files, click Upload).
+	 * Waits until the Upload Activities Metadata row Status is no longer Uploading (see waitForMetadataBatchNotUploading).
 	 * Does not open Data View or verify. Call verifyDataViewMatchesMetadataForTC(tcName) after this if you want to verify.
 	 * @param tcName Test case name (e.g. TC02)
 	 */
@@ -2060,7 +2061,7 @@ class DataSubmissions extends TestRunner {
 		KeywordUtil.logInfo("uploadFolder: clicking Upload")
 		TestRunner.clickTab('CRDC/DataSubmissions/Upload-Btn')
 		WebUI.delay(10)
-		Utils.waitForElementToDisappear('CRDC/DataSubmissions/Validation/Uploading-Text', 180)
+		waitForMetadataBatchNotUploading(180)
 	}
 
 	/**
@@ -2137,6 +2138,32 @@ class DataSubmissions extends TestRunner {
 			WebUI.delay(2)
 		}
 		KeywordUtil.markFailedAndStop("A batch was still Uploading in Upload Activities after " + timeoutSeconds + "s")
+	}
+
+	/**
+	 * Poll the Upload Activities Metadata row Status until it is present and not Uploading
+	 * (Uploaded, Failed, etc.). Does not refresh. Empty status means the row is not ready yet.
+	 * Used by uploadFolder and clickValidateButton instead of waiting for any page text Uploading.
+	 *
+	 * @param timeoutSeconds Max wait in seconds; defaults to 180 if <= 0
+	 */
+	private static void waitForMetadataBatchNotUploading(int timeoutSeconds) {
+		int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : 180
+		long deadlineMs = System.currentTimeMillis() + (long) effectiveTimeout * 1000L
+		String lastStatus = ""
+		while (System.currentTimeMillis() < deadlineMs) {
+			lastStatus = latestMetadataBatchStatus()
+			if (lastStatus && !lastStatus.equalsIgnoreCase("Uploading")) {
+				KeywordUtil.logInfo("waitForMetadataBatchNotUploading: Metadata batch status='" + lastStatus + "'")
+				return
+			}
+			KeywordUtil.logInfo("waitForMetadataBatchNotUploading: actual '" + lastStatus + "', waiting for Metadata Status not Uploading...")
+			if (System.currentTimeMillis() >= deadlineMs) {
+				break
+			}
+			WebUI.delay(2)
+		}
+		KeywordUtil.markFailedAndStop("waitForMetadataBatchNotUploading: Metadata batch still '" + lastStatus + "' after " + effectiveTimeout + "s")
 	}
 
 	/**
@@ -2256,29 +2283,17 @@ class DataSubmissions extends TestRunner {
 
 	/**
 	 * Click Validate and wait until it is enabled again (validation finished).
-	 * Wait out the Uploading overlay and Metadata row (uploadFolder already did; uploadMetadataUI
-	 * does not). If the latest Metadata batch is Failed, stop immediately so a dead ingest
-	 * does not sit here. After click, Hub changes the same button to Validating... (disabled).
-	 * Wait for that label (job started), then up to 5 minutes for Validate enabled again
-	 * (CTDC can take a few minutes). Do not poll //button[.='Validate'] during the job.
+	 * Wait until the Upload Activities Metadata row is not Uploading (uploadFolder already did;
+	 * uploadMetadataUI does not). If the latest Metadata batch is Failed, stop immediately so a
+	 * dead ingest does not sit here. After click, Hub changes the same button to Validating...
+	 * (disabled). Wait for that label (job started), then up to 5 minutes for Validate enabled
+	 * again (CTDC can take a few minutes). Do not poll //button[.='Validate'] during the job.
 	 */
 	@Keyword
 	static clickValidateButton() {
-		Utils.waitForElementToDisappear('CRDC/DataSubmissions/Validation/Uploading-Text', 180)
+		waitForMetadataBatchNotUploading(180)
 		String batchStatus = latestMetadataBatchStatus()
 		KeywordUtil.logInfo("clickValidateButton: latest Metadata batch status='" + batchStatus + "'")
-		if (batchStatus.equalsIgnoreCase("Uploading")) {
-			KeywordUtil.logInfo("clickValidateButton: Metadata batch still Uploading; waiting for ingest to finish")
-			long deadline = System.currentTimeMillis() + 180000L
-			while (System.currentTimeMillis() < deadline && batchStatus.equalsIgnoreCase("Uploading")) {
-				WebUI.delay(2)
-				batchStatus = latestMetadataBatchStatus()
-			}
-			KeywordUtil.logInfo("clickValidateButton: latest Metadata batch status='" + batchStatus + "' after upload wait")
-			if (batchStatus.equalsIgnoreCase("Uploading")) {
-				KeywordUtil.markFailedAndStop("clickValidateButton: Metadata batch still Uploading after 180s.")
-			}
-		}
 		if (batchStatus.equalsIgnoreCase("Failed")) {
 			KeywordUtil.markFailedAndStop("clickValidateButton: latest Metadata batch is Failed; Validate will not run.")
 		}
