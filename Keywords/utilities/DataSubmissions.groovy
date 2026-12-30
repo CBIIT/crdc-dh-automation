@@ -1705,6 +1705,8 @@ class DataSubmissions extends TestRunner {
 	 * Click "See details" for the Validation Results row whose Submitted Identifier matches the given value.
 	 * Assumes caller is on Validation Results tab with filters applied. Waits for the error details dialog to appear.
 	 * Uses GenericTable row locator from AILocators.
+	 * After a filter change the table can still show the previous node's rows (not empty). Polls up to 30s until
+	 * this identifier is present, same wait as verifyValidationResultsVsExpected.
 	 *
 	 * @param submittedIdentifier The Submitted Identifier value (case-insensitive, trimmed)
 	 */
@@ -1712,50 +1714,60 @@ class DataSubmissions extends TestRunner {
 	void clickSeeDetailsForSubmittedId(String submittedIdentifier) {
 		KeywordUtil.logInfo("--- clickSeeDetailsForSubmittedId: " + submittedIdentifier + " ---")
 		String target = submittedIdentifier?.trim() ?: ""
-
-		// After filters are applied the table can still be empty while it re-renders. Wait for rows to appear.
-		List<WebElement> rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
-		long rowsDeadlineMs = System.currentTimeMillis() + 30000L
-		while ((rows == null || rows.isEmpty()) && System.currentTimeMillis() < rowsDeadlineMs) {
-			KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: no table rows yet, waiting...")
-			WebUI.delay(2)
-			rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
-		}
-		if (rows == null || rows.isEmpty()) {
-			KeywordUtil.markFailed("clickSeeDetailsForSubmittedId: no table rows found")
-			return
-		}
-
-		// Get header indices (use same Table-Headers as readValidationResultsTableFromUI)
-		List<WebElement> headerEls = Utils.getListWebElements("CRDC/DataSubmissions/Validation/Table-Headers")
-		List<String> headerNames = new ArrayList<>()
-		for (WebElement h : headerEls) headerNames.add(h.getText().trim())
-		int idxSubmitted = headerNames.findIndexOf { it.equalsIgnoreCase("Submitted Identifier") }
-		if (idxSubmitted < 0) {
-			KeywordUtil.markFailed("clickSeeDetailsForSubmittedId: Submitted Identifier column not found. Headers: " + headerNames)
-			return
-		}
-
+		final int maxWaitSeconds = 30
+		long deadlineMs = System.currentTimeMillis() + maxWaitSeconds * 1000L
 		WebElement matchingRow = null
-		for (WebElement row : rows) {
-			try {
-				List<WebElement> cells = row.findElements(By.tagName("td"))
-				if (idxSubmitted >= cells.size()) continue
-					String cellText = getCellText(cells, idxSubmitted, true)
-				if (cellText != null && cellText.trim().equalsIgnoreCase(target)) {
-					matchingRow = row
-					break
-				}
-			} catch (StaleElementReferenceException e) {
-				// Retry by re-querying
-				rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
-				if (rows == null || rows.isEmpty()) continue
-					continue
+		List<String> lastSeenIds = []
+		while (System.currentTimeMillis() < deadlineMs) {
+			List<WebElement> rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
+			List<WebElement> headerEls = Utils.getListWebElements("CRDC/DataSubmissions/Validation/Table-Headers")
+			List<String> headerNames = new ArrayList<>()
+			for (WebElement h : headerEls) {
+				headerNames.add(h.getText().trim())
 			}
+			int idxSubmitted = headerNames.findIndexOf { it.equalsIgnoreCase("Submitted Identifier") }
+			if (idxSubmitted < 0) {
+				KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: Submitted Identifier column not ready; headers=" + headerNames)
+			} else if (rows != null) {
+				lastSeenIds = []
+				matchingRow = null
+				for (WebElement row : rows) {
+					try {
+						List<WebElement> cells = row.findElements(By.tagName("td"))
+						if (idxSubmitted >= cells.size()) {
+							continue
+						}
+						String cellText = getCellText(cells, idxSubmitted, true)
+						if (cellText) {
+							lastSeenIds.add(cellText.trim())
+						}
+						if (cellText != null && cellText.trim().equalsIgnoreCase(target)) {
+							matchingRow = row
+							break
+						}
+					} catch (StaleElementReferenceException e) {
+						KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: stale row, re-reading table")
+						matchingRow = null
+						break
+					}
+				}
+			}
+			if (matchingRow != null) {
+				break
+			}
+			KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: '" + target + "' not in table yet; seen=" + lastSeenIds)
+			if (System.currentTimeMillis() >= deadlineMs) {
+				break
+			}
+			WebUI.delay(2)
 		}
 
 		if (matchingRow == null) {
-			KeywordUtil.markFailed("clickSeeDetailsForSubmittedId: no row with Submitted Identifier '" + submittedIdentifier + "'")
+			if (lastSeenIds.isEmpty()) {
+				KeywordUtil.markFailed("clickSeeDetailsForSubmittedId: no table rows found")
+			} else {
+				KeywordUtil.markFailed("clickSeeDetailsForSubmittedId: no row with Submitted Identifier '" + submittedIdentifier + "'; seen=" + lastSeenIds)
+			}
 			return
 		}
 
