@@ -1719,20 +1719,21 @@ class DataSubmissions extends TestRunner {
 		WebElement matchingRow = null
 		List<String> lastSeenIds = []
 		while (System.currentTimeMillis() < deadlineMs) {
-			List<WebElement> rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
-			List<WebElement> headerEls = Utils.getListWebElements("CRDC/DataSubmissions/Validation/Table-Headers")
-			List<String> headerNames = new ArrayList<>()
-			for (WebElement h : headerEls) {
-				headerNames.add(h.getText().trim())
-			}
-			int idxSubmitted = headerNames.findIndexOf { it.equalsIgnoreCase("Submitted Identifier") }
-			if (idxSubmitted < 0) {
-				KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: Submitted Identifier column not ready; headers=" + headerNames)
-			} else if (rows != null) {
-				lastSeenIds = []
-				matchingRow = null
-				for (WebElement row : rows) {
-					try {
+			matchingRow = null
+			boolean staleSnapshot = false
+			try {
+				List<WebElement> rows = Utils.getListWebElements("CRDC/AILocators/GenericTable/TableRow")
+				List<WebElement> headerEls = Utils.getListWebElements("CRDC/DataSubmissions/Validation/Table-Headers")
+				List<String> headerNames = new ArrayList<>()
+				for (WebElement h : headerEls) {
+					headerNames.add(h.getText().trim())
+				}
+				int idxSubmitted = headerNames.findIndexOf { it.equalsIgnoreCase("Submitted Identifier") }
+				if (idxSubmitted < 0) {
+					KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: Submitted Identifier column not ready; headers=" + headerNames)
+				} else if (rows != null) {
+					lastSeenIds = []
+					for (WebElement row : rows) {
 						List<WebElement> cells = row.findElements(By.tagName("td"))
 						if (idxSubmitted >= cells.size()) {
 							continue
@@ -1745,17 +1746,19 @@ class DataSubmissions extends TestRunner {
 							matchingRow = row
 							break
 						}
-					} catch (StaleElementReferenceException e) {
-						KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: stale row, re-reading table")
-						matchingRow = null
-						break
 					}
 				}
+			} catch (StaleElementReferenceException e) {
+				KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: stale table snapshot, re-reading")
+				matchingRow = null
+				staleSnapshot = true
 			}
 			if (matchingRow != null) {
 				break
 			}
-			KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: '" + target + "' not in table yet; seen=" + lastSeenIds)
+			if (!staleSnapshot) {
+				KeywordUtil.logInfo("clickSeeDetailsForSubmittedId: '" + target + "' not in table yet; seen=" + lastSeenIds)
+			}
 			if (System.currentTimeMillis() >= deadlineMs) {
 				break
 			}
